@@ -1,17 +1,25 @@
 package com.researchgraph.graph;
 
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-public interface NodeRepository extends JpaRepository<Node, UUID> {
+public interface NodeRepository extends JpaRepository<Node, UUID>, JpaSpecificationExecutor<Node> {
 
     List<Node> findByWorkspaceId(UUID workspaceId);
 
     List<Node> findByWorkspaceIdAndTopicId(UUID workspaceId, UUID topicId);
+
+    Optional<Node> findByIdAndWorkspaceId(UUID id, UUID workspaceId);
+
+    @Query("select n.url from Node n where n.workspaceId = :workspaceId and n.url in :urls")
+    List<String> findExistingUrls(@Param("workspaceId") UUID workspaceId, @Param("urls") Collection<String> urls);
 
     /**
      * Full text match on title/summary/content, or a fuzzy word match on the title so typos still hit.

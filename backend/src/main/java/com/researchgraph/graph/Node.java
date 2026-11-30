@@ -18,6 +18,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.hibernate.annotations.Array;
+import org.hibernate.annotations.BatchSize;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
@@ -68,6 +69,8 @@ public class Node extends BaseEntity {
 
     private UUID createdBy;
 
+    // loads tags for up to 100 nodes in one query instead of one query per node
+    @BatchSize(size = 100)
     @ManyToMany
     @JoinTable(
             name = "node_tags",

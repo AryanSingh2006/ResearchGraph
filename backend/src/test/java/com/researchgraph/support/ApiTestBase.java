@@ -65,6 +65,27 @@ public abstract class ApiTestBase {
                 .andExpect(status().isCreated());
     }
 
+    protected UUID createNode(TestUser user, UUID workspaceId, Map<String, Object> body) throws Exception {
+        JsonNode node = read(postAs(user, body, "/api/v1/workspaces/{id}/nodes", workspaceId)
+                .andExpect(status().isCreated()));
+        return UUID.fromString(node.get("id").asText());
+    }
+
+    protected UUID createNode(TestUser user, UUID workspaceId, String title) throws Exception {
+        return createNode(user, workspaceId, Map.of("type", "PAPER", "title", title));
+    }
+
+    protected UUID createId(TestUser user, Object body, String path, Object... vars) throws Exception {
+        JsonNode created = read(postAs(user, body, path, vars).andExpect(status().isCreated()));
+        return UUID.fromString(created.get("id").asText());
+    }
+
+    /** Map event types of a workspace, oldest first. */
+    protected java.util.List<String> eventTypes(UUID workspaceId) {
+        return jdbc.queryForList("select event_type from map_events where workspace_id = ? order by id",
+                String.class, workspaceId);
+    }
+
     protected ResultActions getAs(TestUser user, String path, Object... vars) throws Exception {
         return send(get(path, vars), user, null);
     }

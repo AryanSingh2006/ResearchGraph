@@ -12,6 +12,9 @@ spring:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/researchgraph}
     username: ${POSTGRES_USER:researchgraph}
     password: ${POSTGRES_PASSWORD:}
+    hikari:
+      # pg_trgm default (0.6) misses one-word typos like "nueral" for "neural" (0.43)
+      connection-init-sql: SET pg_trgm.word_similarity_threshold = 0.4
   jpa:
     open-in-view: false
     hibernate:

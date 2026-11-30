@@ -367,31 +367,32 @@ Errors always use one JSON body: `{ "timestamp", "status", "error", "message", "
 | GET | /workspaces/{wid}/share-links | List share links (owner only) |
 | POST | /workspaces/{wid}/share-links | Create a read-only share link |
 | DELETE | /workspaces/{wid}/share-links/{lid} | Revoke a share link |
-| GET | /shared/{token} | Public read-only view of a shared workspace |
-| GET | /workspaces/{wid}/nodes | List nodes (filter by type, tag, topic) |
-| POST | /workspaces/{wid}/nodes | Add a node (page, paper, dataset, code, note, question) |
-| GET | /workspaces/{wid}/nodes/{nid} | Node with metadata, notes and tags |
-| PATCH | /workspaces/{wid}/nodes/{nid} | Edit title, position, group, metadata |
-| DELETE | /workspaces/{wid}/nodes/{nid} | Delete a node |
-| POST | /workspaces/{wid}/import | Bulk add nodes (used by the Chrome extension) |
+| GET | /shared/{token} | Public read-only view: workspace plus map (nodes without content, accepted links, topics) |
+| GET | /workspaces/{wid}/nodes | List nodes (filter by type, tagId, topicId); no content field |
+| POST | /workspaces/{wid}/nodes | Add a node (page, paper, dataset, code, note, question, result) |
+| GET | /workspaces/{wid}/nodes/{nid} | Node with content, metadata, notes and tags |
+| PATCH | /workspaces/{wid}/nodes/{nid} | Change only the fields sent: title, url, summary, content, metadata, position, importance, topicId / clearTopic |
+| DELETE | /workspaces/{wid}/nodes/{nid} | Delete a node (its links, notes and tag links go with it) |
+| POST | /workspaces/{wid}/import | Bulk add up to 200 `{url, title, type?, summary?}` items (Chrome extension); known URLs are skipped |
 | GET | /workspaces/{wid}/edges | List edges (filter by status) |
-| POST | /workspaces/{wid}/edges | Add an edge by hand |
-| PATCH | /workspaces/{wid}/edges/{eid} | Edit label or type |
+| POST | /workspaces/{wid}/edges | Add an edge by hand (ACCEPTED right away) |
+| PATCH | /workspaces/{wid}/edges/{eid} | Edit type, label or reason (edits to a suggestion are recorded) |
 | POST | /workspaces/{wid}/edges/{eid}/accept | Accept a suggested link |
 | POST | /workspaces/{wid}/edges/{eid}/reject | Reject a suggested link |
 | DELETE | /workspaces/{wid}/edges/{eid} | Delete an edge |
 | GET | /workspaces/{wid}/topics | List topic groups |
 | POST | /workspaces/{wid}/topics | Create a topic |
-| PATCH | /workspaces/{wid}/topics/{tid} | Rename, recolour or move nodes in/out |
+| PATCH | /workspaces/{wid}/topics/{tid} | Rename or recolour (nodes move in and out through the node PATCH) |
 | DELETE | /workspaces/{wid}/topics/{tid} | Delete a topic (nodes stay) |
 | GET | /workspaces/{wid}/tags | List tags |
-| POST | /workspaces/{wid}/tags | Create a tag |
-| PUT | /workspaces/{wid}/nodes/{nid}/tags | Set the tags on a node |
+| POST | /workspaces/{wid}/tags | Create a tag (name unique per workspace) |
+| DELETE | /workspaces/{wid}/tags/{tagId} | Delete a tag and remove it from all nodes |
+| PUT | /workspaces/{wid}/nodes/{nid}/tags | Replace the tags on a node with `{tagIds}` |
 | GET | /workspaces/{wid}/nodes/{nid}/notes | List notes and highlights on a node |
 | POST | /workspaces/{wid}/nodes/{nid}/notes | Add a note, highlight or comment |
 | PATCH | /workspaces/{wid}/notes/{noteId} | Edit a note |
 | DELETE | /workspaces/{wid}/notes/{noteId} | Delete a note |
-| GET | /workspaces/{wid}/search?q= | Search pages, notes, tags and topics |
+| GET | /workspaces/{wid}/search?q=&limit= | Search nodes (full text + typos), notes, tags and topics; note hits carry nodeId |
 | GET | /workspaces/{wid}/agents | List agents with state and score |
 | POST | /workspaces/{wid}/agents/{aid}/pause | Pause an agent |
 | POST | /workspaces/{wid}/agents/{aid}/resume | Resume an agent |
@@ -414,6 +415,22 @@ Errors always use one JSON body: `{ "timestamp", "status", "error", "message", "
 | GET | /workspaces/{wid}/timeline | Map events for replay (from, to) |
 | GET | /workspaces/{wid}/export?format= | Export links, notes and relationships (md, pdf or json) |
 | POST | /notify/telegram/link | Link a Telegram chat to my account with a one-time code |
+
+Map ids are always checked against the workspace in the path: an id from another workspace gets 404, like a missing one.
+
+### Map events
+
+Every map write stores one row in `map_events` in the same transaction as the change, with the acting user,
+the entity id and a small payload of what changed. Reads and failed writes store nothing. The timeline replays
+these rows, and the live map feed (phase 5) will publish them.
+
+| Entity | Event types |
+|---|---|
+| Node | `NODE_CREATED` (payload `source: import` for imports), `NODE_UPDATED`, `NODE_DELETED`, `NODE_TAGS_SET` |
+| Edge | `EDGE_CREATED`, `EDGE_UPDATED` (`whileSuggested: true` when a suggestion was edited), `EDGE_ACCEPTED`, `EDGE_REJECTED`, `EDGE_DELETED` |
+| Topic | `TOPIC_CREATED`, `TOPIC_UPDATED`, `TOPIC_DELETED` |
+| Tag | `TAG_CREATED`, `TAG_DELETED` |
+| Note | `NOTE_CREATED`, `NOTE_UPDATED`, `NOTE_DELETED` (note text is not copied into events) |
 
 ### WebSocket topics (STOMP over `/ws`)
 

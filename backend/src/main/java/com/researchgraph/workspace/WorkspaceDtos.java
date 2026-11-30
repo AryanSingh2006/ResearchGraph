@@ -1,5 +1,6 @@
 package com.researchgraph.workspace;
 
+import com.researchgraph.graph.GraphDtos.MapSnapshot;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -67,6 +68,7 @@ public final class WorkspaceDtos {
         }
     }
 
-    public record SharedWorkspaceResponse(UUID workspaceId, String name, String description, Instant expiresAt) {
+    public record SharedWorkspaceResponse(UUID workspaceId, String name, String description, Instant expiresAt,
+                                          MapSnapshot map) {
     }
 }

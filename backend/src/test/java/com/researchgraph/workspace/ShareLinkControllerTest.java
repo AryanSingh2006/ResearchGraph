@@ -42,6 +42,25 @@ class ShareLinkControllerTest extends ApiTestBase {
     }
 
     @Test
+    void sharedViewShowsTheMapWithAcceptedLinksOnly() throws Exception {
+        UUID paper = createNode(owner, workspaceId, Map.of("type", "PAPER", "title", "Dropout", "content", "secret full text"));
+        UUID question = createNode(owner, workspaceId, "Does it help?");
+        createId(owner, Map.of("sourceId", question, "targetId", paper), "/api/v1/workspaces/{id}/edges", workspaceId);
+        jdbc.update("insert into edges (workspace_id, source_id, target_id, status) values (?, ?, ?, 'SUGGESTED')",
+                workspaceId, paper, question);
+        createId(owner, Map.of("name", "Regularisation"), "/api/v1/workspaces/{id}/topics", workspaceId);
+        String token = read(postAs(owner, null, LINKS, workspaceId)).get("token").asText();
+
+        getAs(null, "/api/v1/shared/{token}", token)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.map.nodes.length()").value(2))
+                .andExpect(jsonPath("$.map.nodes[0].content").doesNotExist())
+                .andExpect(jsonPath("$.map.edges.length()").value(1))
+                .andExpect(jsonPath("$.map.edges[0].status").value("ACCEPTED"))
+                .andExpect(jsonPath("$.map.topics[0].name").value("Regularisation"));
+    }
+
+    @Test
     void linkWithoutBodyNeverExpires() throws Exception {
         postAs(owner, null, LINKS, workspaceId)
                 .andExpect(status().isCreated())

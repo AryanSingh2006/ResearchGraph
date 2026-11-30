@@ -113,7 +113,8 @@ Follow the numbers 1 to 6.
 
 ## How to run
 
-Only the database and the backend exist so far.
+So far there is the database and the backend API: auth, workspaces and sharing, and the research map
+(nodes, links, topics, tags, notes, search, bulk import). Agents, experiments and the frontend come next.
 
 Needs: Docker Desktop and JDK 21 (`JAVA_HOME` pointing at it).
 Run every command from the repo root (the folder with `docker-compose.yml`).

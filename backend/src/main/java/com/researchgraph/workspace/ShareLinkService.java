@@ -2,6 +2,7 @@ package com.researchgraph.workspace;
 
 import com.researchgraph.auth.CurrentUser;
 import com.researchgraph.common.ApiException;
+import com.researchgraph.graph.MapSnapshotService;
 import com.researchgraph.workspace.WorkspaceDtos.ShareLinkResponse;
 import com.researchgraph.workspace.WorkspaceDtos.SharedWorkspaceResponse;
 import java.security.SecureRandom;
@@ -25,6 +26,7 @@ public class ShareLinkService {
 
     private final ShareLinkRepository shareLinkRepository;
     private final WorkspaceRepository workspaceRepository;
+    private final MapSnapshotService mapSnapshotService;
 
     @PreAuthorize("@workspaceAccess.isOwner(#workspaceId)")
     @Transactional(readOnly = true)
@@ -57,7 +59,7 @@ public class ShareLinkService {
         link.setRevoked(true);
     }
 
-    /** Public, no login. Phase 4 adds the map itself to this response. */
+    /** Public, no login: the workspace and its read-only map. */
     @Transactional(readOnly = true)
     public SharedWorkspaceResponse open(String token) {
         Instant now = Instant.now();
@@ -67,6 +69,6 @@ public class ShareLinkService {
         Workspace workspace = workspaceRepository.findById(link.getWorkspaceId())
                 .orElseThrow(() -> ApiException.notFound(NOT_FOUND));
         return new SharedWorkspaceResponse(workspace.getId(), workspace.getName(), workspace.getDescription(),
-                link.getExpiresAt());
+                link.getExpiresAt(), mapSnapshotService.snapshot(workspace.getId()));
     }
 }
