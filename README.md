@@ -6,7 +6,6 @@ and turn a paper or a "what if" question into a small experiment that runs on a 
 When an experiment fails, the fix is saved to a shared Fix Library so the same error does not happen twice.
 You stay in control: every risky step waits for your approval in the browser or on Telegram.
 
-Built for the NavUtkarsh x Leo Hackathon 2026, problem statement 03.
 
 ## At a glance
 
