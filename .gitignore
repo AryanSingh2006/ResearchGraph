@@ -1,0 +1,15 @@
+# secrets
+.env
+
+# build output
+backend/target/
+frontend/node_modules/
+frontend/dist/
+runner/.venv/
+__pycache__/
+
+# IDE
+.idea/
+.vscode/
+*.iml
+.DS_Store

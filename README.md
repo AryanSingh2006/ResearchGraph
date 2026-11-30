@@ -1,1 +1,161 @@
 # ResearchGraph
+
+ResearchGraph is a visual research workspace where you and a team of AI agents build one map of your research together.
+Papers, web pages, datasets, code and notes become nodes on a canvas. Agents read and group them, suggest how they connect,
+and turn a paper or a "what if" question into a small experiment that runs on a normal laptop CPU, fully offline.
+When an experiment fails, the fix is saved to a shared Fix Library so the same error does not happen twice.
+You stay in control: every risky step waits for your approval in the browser or on Telegram.
+
+Built for the NavUtkarsh x Leo Hackathon 2026, problem statement 03.
+
+## At a glance
+
+```mermaid
+flowchart LR
+    subgraph YOU["You"]
+        direction TB
+        U1("Browser app<br/>where you do your research")
+        U3("Chrome extension<br/>sends your open tabs to the map")
+        U2("Phone / Telegram<br/>check progress and approve on the go")
+    end
+
+    subgraph APP["Workspace App"]
+        direction TB
+        F1("Canvas<br/>your research as a visual map")
+        F3("Approvals<br/>say yes or no to agent actions")
+        F2("Agent panel<br/>shows what each agent is doing")
+    end
+
+    subgraph BRAIN["Brain"]
+        direction TB
+        B1("Controller<br/>picks the right agent for each job")
+        B2("Agent team<br/>reads, links, plans, fixes, compares")
+        B3("Approval gate<br/>holds risky actions until you agree")
+    end
+
+    subgraph HANDS["Hands"]
+        direction TB
+        H1("Experiment runner<br/>runs Python code in a safe box")
+        H2("Local AI model<br/>Ollama, runs on your laptop")
+    end
+
+    subgraph MEM["Memory"]
+        direction TB
+        M1("Research map and results<br/>papers, notes, links, metrics")
+        M2("Fix Library and timeline<br/>past fixes and every change")
+    end
+
+    U1 -->|"1 add paper"| F1
+    U3 -->|"1 add tabs"| F1
+    F1 -->|"1 add paper"| B1
+    B1 -->|"2 assign agents"| B2
+    B2 -->|"2 read and think"| H2
+    B2 -->|"3 ask approval"| B3
+    F3 -->|"3 approve"| B3
+    U2 -->|"3 approve"| B3
+    B3 -->|"4 run experiment"| H1
+    H1 -->|"5 save result"| M1
+    B2 -->|"5 save fix"| M2
+    B1 -.->|"6 live updates"| F2
+
+    classDef user fill:#FDE2E4,stroke:#C9737D,stroke-width:1px,color:#1F2933
+    classDef frontend fill:#DCEBFA,stroke:#5B8DC9,stroke-width:1px,color:#1F2933
+    classDef backend fill:#E3F1DF,stroke:#6BA368,stroke-width:1px,color:#1F2933
+    classDef runner fill:#FFF1D6,stroke:#D4A24C,stroke-width:1px,color:#1F2933
+    classDef database fill:#ECE4F7,stroke:#8C6BB8,stroke-width:1px,color:#1F2933
+    class U1,U2,U3 user
+    class F1,F2,F3 frontend
+    class B1,B2,B3 backend
+    class H1,H2 runner
+    class M1,M2 database
+    style YOU fill:#FAFAFA,stroke:#B0B7C3,color:#1F2933
+    style APP fill:#FAFAFA,stroke:#B0B7C3,color:#1F2933
+    style BRAIN fill:#FAFAFA,stroke:#B0B7C3,color:#1F2933
+    style HANDS fill:#FAFAFA,stroke:#B0B7C3,color:#1F2933
+    style MEM fill:#FAFAFA,stroke:#B0B7C3,color:#1F2933
+```
+
+Pink = you, blue = web app, green = server and agents, yellow = runner and AI model, purple = database.
+Follow the numbers 1 to 6.
+
+## Stack
+
+| Part | Tech |
+|---|---|
+| Frontend | React 18, Vite, TypeScript, React Flow (@xyflow/react), Zustand, TanStack Query, Tailwind CSS, axios |
+| Backend | Spring Boot 3, Java 21 (virtual threads), Spring Security + JWT, Spring Data JPA, Flyway, WebSocket (STOMP) |
+| Runner | Python 3.11, FastAPI, runs experiment scripts with time and memory limits |
+| Database | PostgreSQL 16 with pgvector |
+| AI model | Ollama on the local CPU by default, Gemini optional |
+| Infra | Docker Compose, one Dockerfile per service |
+
+## Features
+
+- Visual canvas for papers, pages, datasets, code and notes, with groups, links, tags and notes
+- Automatic topic clustering and suggested links you can accept, edit or reject
+- Search across pages, notes, tags and topics, with graph, topic, list and grid views
+- A team of agents (Reader, Scout, Librarian, Linker, Planner, EnvSetup, Runner, Debugger, Critic) picked by a Controller
+- Agent reputation: scores from your feedback, weak agents retired or merged, specialists spawned for repeated jobs
+- Self-healing experiments: error classifier, fix playbook and a Fix Library reused across workspaces
+- Reproducibility card: reported vs obtained metrics with the gap explained
+- "What if" re-runs and next-best-experiment suggestions
+- Live agent feed with pause, approve, reject and redirect
+- Telegram bot for status and approvals from your phone
+- Chrome extension to send all open tabs to a workspace
+- Replayable timeline of how the map changed
+- Workspaces, sharing with roles, export to Markdown, PDF and JSON
+- Runs fully offline on an 8 GB laptop
+
+## Docs
+
+- [Architecture](docs/ARCHITECTURE.md): services, modules, agents, API, data model
+- [Workflow](docs/WORKFLOW.md): how it works step by step, in plain words
+
+## How to run
+
+Only the database and the backend exist so far.
+
+Needs: Docker Desktop and JDK 21 (`JAVA_HOME` pointing at it).
+Run every command from the repo root (the folder with `docker-compose.yml`).
+The backend reads `.env` from the folder it is started in, which is always the repo root.
+
+1. Copy the env file, then set your own database password and a `JWT_SECRET` of at least 32 characters
+   (the backend will not start without it). This generates one:
+
+   ```powershell
+   copy .env.example .env
+   ```
+
+   ```powershell
+   $b = New-Object byte[] 48; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); [Convert]::ToBase64String($b)
+   ```
+
+2. Start PostgreSQL (with pgvector):
+
+   ```powershell
+   docker compose up -d postgres
+   ```
+
+3. Start the backend on http://localhost:8080. Flyway creates the schema on first start:
+
+   ```powershell
+   backend\mvnw -f backend\pom.xml spring-boot:run
+   ```
+
+   In IntelliJ, run `ResearchGraphApplication` with the working directory set to the repo root
+   (the default when the repo root is opened as the project).
+
+   Try the API in Swagger UI at http://localhost:8080/swagger-ui.html: call `POST /auth/register`,
+   copy the `accessToken`, press "Authorize" and paste it.
+
+4. Run the tests. They start their own throwaway Postgres in Docker, so Docker must be running:
+
+   ```powershell
+   backend\mvnw -f backend\pom.xml test
+   ```
+
+To wipe the local database and start fresh: `docker compose down -v`.
+
+## License
+
+See [LICENSE](LICENSE).
