@@ -59,7 +59,12 @@ class LinkerAgentTest extends ApiTestBase {
         JsonNode action = runLinker("Linker (embeddings)");
 
         assertThat(action.at("/result/strategy").asText()).isEqualTo("embedding");
-        assertThat(action.at("/result/suggested/0/reason").asText()).startsWith("Similar wording");
+        assertThat(action.at("/result/suggested/0/reason").asText())
+                .startsWith(com.researchgraph.support.FakeLlmClient.LINK_REASON)
+                .contains("similarity");
+        // the embeddings it made are stored for the next run, tagged with the model that made them
+        assertThat(jdbc.queryForObject("select count(*) from nodes where workspace_id = ? and embedding_model = 'fake/hashed'",
+                Integer.class, workspaceId)).isEqualTo(4);
     }
 
     @Test

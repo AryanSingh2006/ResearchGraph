@@ -28,6 +28,32 @@ server:
   port: 8080
 
 researchgraph:
+  llm:
+    provider: ${LLM_PROVIDER:ollama}
+    # CPU generation is slow; a long summary can take minutes
+    timeout: 300s
+    ollama:
+      base-url: ${OLLAMA_URL:http://localhost:11434}
+      chat-model: ${OLLAMA_CHAT_MODEL:qwen2.5:1.5b}
+      embed-model: ${OLLAMA_EMBED_MODEL:nomic-embed-text}
+      num-ctx: 4096
+    gemini:
+      base-url: https://generativelanguage.googleapis.com
+      api-key: ${GEMINI_API_KEY:}
+      chat-model: ${GEMINI_CHAT_MODEL:gemini-2.5-flash}
+      embed-model: ${GEMINI_EMBED_MODEL:gemini-embedding-001}
+  fetch:
+    allow-private-hosts: false
+    timeout: 15s
+    max-bytes: 10485760
+  workers:
+    reader-chunk-chars: 6000
+    reader-max-chunks: 6
+    # tuned on nomic-embed-text with real pages (docs/ARCHITECTURE.md section 9); other embedding models need retuning
+    cluster-similarity: 0.77
+    link-similarity: 0.70
+    llm-link-reasons: true
+    critic-tolerance: 0.05
   agents:
     retire-below: 0.35
     min-rated-actions: 10

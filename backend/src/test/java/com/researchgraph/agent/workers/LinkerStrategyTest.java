@@ -26,6 +26,8 @@ class LinkerStrategyTest {
     void tokensDropStopWordsAndPlurals() {
         assertThat(TextFeatures.tokens("The networks and the Units, for training!"))
                 .containsExactly("network", "unit", "training");
+        assertThat(TextFeatures.tokens("Hinton 2006, Srivastava 2014, MNIST2"))
+                .containsExactly("hinton", "srivastava", "mnist2");
     }
 
     @Test
@@ -77,13 +79,6 @@ class LinkerStrategyTest {
         assertThat(scoped).isEmpty();
 
         assertThat(LinkCandidates.choose(nodes, Set.of(), Set.of(), KeywordSimilarity::compare, 1)).hasSize(1);
-    }
-
-    @Test
-    void readerTakesTheFirstSentences() {
-        String text = "First sentence. Second one!  Third?\n Fourth sentence is left out.";
-        assertThat(ReaderWorker.firstSentences(text)).isEqualTo("First sentence. Second one! Third?");
-        assertThat(ReaderWorker.firstSentences("x".repeat(1000))).hasSize(ReaderWorker.MAX_CHARS).endsWith("...");
     }
 
     private static NodeText node(String title, String url, String body) {

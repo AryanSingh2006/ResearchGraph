@@ -16,12 +16,6 @@ public class SimulatedWorkers {
     }
 
     @Bean
-    AgentWorker librarianWorker() {
-        return new SimulatedWorker(AgentRole.LIBRARIAN,
-                "Would embed the nodes and group them into topics");
-    }
-
-    @Bean
     AgentWorker plannerWorker() {
         return new SimulatedWorker(AgentRole.PLANNER,
                 "Would draft an experiment plan and a Python script for the question");
@@ -43,11 +37,5 @@ public class SimulatedWorkers {
     AgentWorker debuggerWorker() {
         return new SimulatedWorker(AgentRole.DEBUGGER,
                 "Would classify the error and apply a fix from the Fix Library");
-    }
-
-    @Bean
-    AgentWorker criticWorker() {
-        return new SimulatedWorker(AgentRole.CRITIC,
-                "Would compare the run's metrics with the numbers reported in the paper");
     }
 }

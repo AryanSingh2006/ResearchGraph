@@ -17,5 +17,22 @@ services:
       timeout: 3s
       retries: 10
 
+  # Local LLM, CPU only. After the first start pull the models once:
+  #   docker compose exec ollama ollama pull qwen2.5:1.5b
+  #   docker compose exec ollama ollama pull nomic-embed-text
+  ollama:
+    image: ollama/ollama
+    container_name: researchgraph-ollama
+    restart: unless-stopped
+    environment:
+      # keep the chat and the embedding model loaded together; one request at a time on a laptop CPU
+      OLLAMA_MAX_LOADED_MODELS: "2"
+      OLLAMA_NUM_PARALLEL: "1"
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama:/root/.ollama
+
 volumes:
   pgdata:
+  ollama:

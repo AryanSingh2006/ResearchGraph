@@ -257,13 +257,14 @@ The Controller (`agent/ControllerAgent.java`) is a backend service, not an LLM. 
 | `SETUP_ENV` | EnvSetup | Yes |
 | `RUN_EXPERIMENT` | Runner | Yes |
 | `FIX_ERROR` | Debugger | Yes |
-| `COMPARE_RESULTS` | Critic | No |
+| `COMPARE_RESULTS` (needs `experimentId`, or `reported` + `obtained` in the payload) | Critic | No |
 
 Every agent is a database row (who, scores, state) plus a worker bean per role and strategy (how the job is done,
-interface `AgentWorker`). In phase 5 the Reader writes an extractive summary, the two Linkers are real algorithms
-(hashed word vectors and keyword / citation matching) and the other agents are simulated: they report what they
-would do, and `"simulateFailure": true` in the task payload makes them fail. Phases 6 and 7 replace the workers;
-the Controller, approvals, scoring and live feed stay the same.
+interface `AgentWorker`). Since phase 6 the Reader, Librarian, embedding Linker and Critic use the language model
+(section 4.8), the keyword Linker uses plain keyword / citation matching on purpose, and Scout, Planner, EnvSetup,
+Runner and Debugger are still simulated: they report what they would do, and `"simulateFailure": true` in the task
+payload makes them fail. Phase 7 replaces the experiment workers; the Controller, approvals, scoring and live feed
+stay the same.
 
 A new workspace gets its team on creation: Reader, Scout, Librarian, Linker (embeddings), Linker (keywords),
 Planner, EnvSetup, Runner, Debugger, Critic. On server start, actions left RUNNING are marked FAILED
@@ -352,6 +353,41 @@ All three use the task-type score and count. Thresholds come from config (`resea
 - You can pause, resume, retire and restore any agent by hand.
 
 Run the backend with `--spring.profiles.active=demo` to see retire and spawn within a few clicks.
+
+### 4.8 Language model layer
+
+All model access goes through one interface, `llm/LlmClient` (`generate`, `embed`, `status`). `LLM_PROVIDER` picks the
+implementation:
+
+| Provider | Chat model | Embedding model | Notes |
+|---|---|---|---|
+| `ollama` (default) | `qwen2.5:1.5b` | `nomic-embed-text` (768 numbers) | Local, CPU only, in Docker. `OLLAMA_CHAT_MODEL` / `OLLAMA_EMBED_MODEL` to change |
+| `gemini` | `gemini-2.5-flash` | `gemini-embedding-001` asked for 768 numbers | Cloud, needs `GEMINI_API_KEY`; the key goes in a header, never in a URL |
+
+- **What each agent asks the model**
+
+  | Agent | What it does with the model |
+  |---|---|
+  | Reader | If the node has no text, it reads the link first (web page or PDF). Long text is cut into chunks of about 6000 characters (at most 6: title, abstract, first sections); each chunk gets 2-3 sentences of notes, and the notes are merged into a 4-6 sentence summary. An existing summary is kept unless the task says `"overwrite": true`. |
+  | Librarian | Embeds nodes without a current embedding, groups them by average-linkage clustering on cosine similarity (`cluster-similarity`), and names each group of 2+ with the model (2-4 words). Nodes you put in a topic yourself are left alone unless `"reassign": true`. |
+  | Embedding Linker | Pairs with embedding similarity of at least `link-similarity`, plus one sentence from the model explaining each link (`llm-link-reasons`). |
+  | Keyword Linker | No model at all, so the scores compare an LLM strategy with a plain one. |
+  | Critic | The verdict (REPRODUCED / PARTLY_REPRODUCED / NOT_REPRODUCED, tolerance 5 % relative) is plain maths; the model only writes a 3-4 sentence explanation and is told not to invent numbers. |
+
+- **Embeddings** are stored with the model that made them (`nodes.embedding_model`). Switching provider re-embeds
+  nodes instead of comparing vectors from two different models. Editing a node's text clears its embedding.
+- **Prompt safety**: text from pages, PDFs and notes is wrapped in `<document>` tags and the system prompt says it is
+  data, not instructions. Agents still only suggest; risky steps need approval.
+- **Model down** (not running, timeout, missing model, bad key, quota): the action is FAILED with
+  `infrastructure: true` and gets **no reward**, so an agent is never rated down for an outage.
+  `GET /api/v1/llm/status` shows the provider, whether it is reachable and which models still need `ollama pull`;
+  the backend logs the same on startup and starts anyway.
+- **No database connection is held during model calls**: workers read, call the model, then write in one short
+  transaction (`AgentTx`), re-reading the node so edits made meanwhile are not overwritten.
+- **Reading links safely** (`fetch/SafeFetcher`): only http and https, the host must resolve to a public address
+  (no localhost, private ranges, link-local such as 169.254.169.254, carrier-grade NAT, multicast), every redirect is
+  checked again (at most 3), 15 s timeout, 10 MB cap. HTML is reduced to the article text (jsoup), PDFs to their text
+  (PDFBox).
 
 ---
 
@@ -676,17 +712,51 @@ ResearchGraph/
 
 ### Runs on an 8 GB laptop CPU
 
-| Part | Memory budget |
-|---|---|
-| Ollama with a small quantised model (e.g. `qwen2.5:1.5b` or `llama3.2:3b`) + `nomic-embed-text` | about 2.5 GB |
-| backend (JVM `-Xmx512m`) | about 700 MB |
-| postgres | about 300 MB |
-| runner (one run at a time, capped) | up to 1 GB |
-| frontend (nginx) | under 50 MB |
+| Part | Estimate (phase 1) | Measured (phase 6) |
+|---|---|---|
+| Ollama, `qwen2.5:1.5b` + `nomic-embed-text` loaded | about 2.5 GB | 1.2 GB + 0.39 GB per `ollama ps`; container peak 2.44 GB, median 1.73 GB |
+| backend JVM | about 700 MB | about 0.4 GB committed, working set 0.1-0.36 GB |
+| postgres | about 300 MB | under 60 MB with a small workspace |
+| Docker / WSL VM on Windows (holds the containers above plus Linux file cache) | not estimated | 3.6-3.9 GB, does not shrink by itself |
+| runner (one run at a time, capped) | up to 1 GB | phase 7 |
+| frontend (nginx) | under 50 MB | phase 8 |
 
-That leaves room for the OS and a browser. Demo experiments use small public datasets and scikit-learn / NumPy on CPU.
+**How it was measured** (30 Nov 2026): the laptop the team develops on (i5-11400H, 6 cores, 7.74 GB RAM, Windows 11,
+Docker Desktop with its default 3.7 GB VM), Ollama 0.40.19 in Docker on CPU only. Flow: import 6 real sources
+(3 Wikipedia pages, the scikit-learn `make_moons` page, the arXiv dropout abstract page, the 30-page JMLR Dropout PDF)
+plus 1 question, then SUMMARISE all, CLUSTER, and both Linkers. Memory sampled every ~3 s (117 samples) with
+`docker stats`, `ollama ps`, the JVM process and Windows totals. Open apps: Docker Desktop and one desktop chat app
+(about 2 GB); browser, Notion, Steam and the like were closed. A MySQL service (0.65 GB) kept running.
+
+| Step | Time |
+|---|---|
+| Whole flow | 406 s |
+| SUMMARISE, 6 documents (fetch + summary) | 366 s |
+| per summary: short page, 1 chunk | 8.5 s and 14.4 s |
+| per summary: Wikipedia article, 2-5 chunks | 40-90 s |
+| per summary: 30-page PDF, 6 chunks (the cap) | 119 s |
+| one model call once warm | 12-17 s |
+| CLUSTER (embed 7 nodes, cluster, name) | 10 s |
+| Linker with embeddings + 5 LLM reasons | 16 s |
+| Linker with keywords (no LLM) | 2 s |
+
+Windows used 6.8-7.3 GB of 7.74 GB during the run (lowest free: 0.4 GB) and kept paging in bursts (median 2,900
+pages/s), but the run finished normally. **With everyday apps open it did not**: with Chrome, Notion, Steam, Razer and
+Edge WebView running (22 GB committed on 7.7 GB of RAM), a single warm summary call took 147 s (0.3 tokens/s) instead
+of 12-17 s.
+
+**What this means for an 8 GB laptop**
+- It works, but only with heavy apps closed. Say so in the demo setup and the README.
+- The Docker VM is the biggest single user. Options, best first: set `LLM_PROVIDER=gemini` (no local model at all);
+  run Ollama natively on Windows instead of in Docker (saves the VM's file cache; set `OLLAMA_URL` accordingly);
+  limit the VM with `memory=4GB` in `%UserProfile%\.wslconfig`; or use `qwen2.5:0.5b` (about 0.7 GB less).
+- The `ollama/ollama` image is 8.55 GB on disk because it ships GPU libraries we do not use.
+- Similarity cut-offs were tuned on these real `nomic-embed-text` vectors: the three dropout sources score 0.78-0.92,
+  overfitting vs regularization 0.82, dropout vs overfitting pages about 0.74, make_moons and the question 0.59-0.71.
+  Clustering at 0.77 gives two sensible topics and leaves the dataset and the question alone; the first default of
+  0.65 merged everything into one topic. Another embedding model needs its own cut-offs.
+
 No GPU-only packages. Agent work runs on virtual threads, so waiting on the LLM does not block other requests.
-Gemini can be switched on if the laptop is too slow.
 
 ### Security
 

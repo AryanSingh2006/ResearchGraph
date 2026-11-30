@@ -67,6 +67,10 @@ public class Node extends BaseEntity {
     @Array(length = EMBEDDING_DIMENSIONS)
     private float[] embedding;
 
+    /** Model that produced the embedding; a different model means it must be embedded again. */
+    @Column(length = 100)
+    private String embeddingModel;
+
     private UUID createdBy;
 
     // loads tags for up to 100 nodes in one query instead of one query per node

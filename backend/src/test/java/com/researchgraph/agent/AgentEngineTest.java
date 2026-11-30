@@ -51,9 +51,9 @@ class AgentEngineTest extends ApiTestBase {
         getAs(owner, W + "/actions/{a}", workspaceId, action.get("id").asText())
                 .andExpect(jsonPath("$.status").value("DONE"))
                 .andExpect(jsonPath("$.reward").value(1.0))
-                .andExpect(jsonPath("$.result.summarised[0]").value(node.toString()));
+                .andExpect(jsonPath("$.result.summarised[0].nodeId").value(node.toString()));
         getAs(owner, W + "/nodes/{n}", workspaceId, node)
-                .andExpect(jsonPath("$.summary").value("Dropout prevents overfitting. It drops units at random. It works well."));
+                .andExpect(jsonPath("$.summary").value("Summary of Dropout."));
         assertThat(jdbc.queryForMap(
                 "select actor_user_id, actor_agent_id from map_events where entity_id = ? and event_type = 'NODE_UPDATED'", node))
                 .containsEntry("actor_user_id", null)
@@ -152,7 +152,9 @@ class AgentEngineTest extends ApiTestBase {
         postAs(owner, null, W + "/agents/{a}/pause", workspaceId, critic).andExpect(status().isConflict());
 
         postAs(owner, null, W + "/agents/{a}/restore", workspaceId, critic).andExpect(jsonPath("$.state").value("IDLE"));
-        postAs(owner, Map.of("taskType", "COMPARE_RESULTS"), W + "/tasks", workspaceId).andExpect(status().isAccepted());
+        postAs(owner, Map.of("taskType", "COMPARE_RESULTS", "payload",
+                        Map.of("reported", Map.of("accuracy", 0.9), "obtained", Map.of("accuracy", 0.9))),
+                W + "/tasks", workspaceId).andExpect(status().isAccepted());
     }
 
     @Test

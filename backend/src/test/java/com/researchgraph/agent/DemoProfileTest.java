@@ -56,43 +56,40 @@ class DemoProfileTest extends ApiTestBase {
 
     @Test
     void aSpecialistSpawnsAfterTwoRepeatsAndMergesBackWhenItDoesBadly() throws Exception {
-        UUID withText = createNode(owner, workspaceId, Map.of("type", "PAPER", "title", "A", "content", "Some text. More."));
-        UUID noText = createNode(owner, workspaceId, "B has no text");
-        summarise(withText, null);
+        findSources(false, null);
         assertThat(read(getAs(owner, W + "/agents", workspaceId))).hasSize(10);
-        summarise(noText, null);
+        findSources(false, null);
 
-        JsonNode specialist = agent("Reader specialist (SUMMARISE)");
-        assertThat(specialist.get("specialty").asText()).isEqualTo("SUMMARISE");
+        JsonNode specialist = agent("Scout specialist (FIND_SOURCES)");
+        assertThat(specialist.get("specialty").asText()).isEqualTo("FIND_SOURCES");
         assertThat(read(getAs(owner, W + "/agents", workspaceId))).hasSize(11);
 
         String specialistId = specialist.get("id").asText();
-        for (int attempt = 0; attempt < 10 && !agent("Reader specialist (SUMMARISE)").get("state").asText().equals("RETIRED"); attempt++) {
-            summarise(noText, specialistId);
+        for (int attempt = 0; attempt < 10 && !agent("Scout specialist (FIND_SOURCES)").get("state").asText().equals("RETIRED"); attempt++) {
+            findSources(true, specialistId);
         }
 
-        JsonNode merged = agent("Reader specialist (SUMMARISE)");
-        String readerId = agent("Reader").get("id").asText();
+        JsonNode merged = agent("Scout specialist (FIND_SOURCES)");
+        String scoutId = agent("Scout").get("id").asText();
         assertThat(merged.get("state").asText()).isEqualTo("RETIRED");
-        assertThat(merged.get("mergedInto").asText()).isEqualTo(readerId);
+        assertThat(merged.get("mergedInto").asText()).isEqualTo(scoutId);
         Integer leftWithSpecialist = jdbc.queryForObject("select count(*) from agent_actions where agent_id = ?::uuid",
                 Integer.class, specialistId);
         assertThat(leftWithSpecialist).isZero();
     }
 
     /**
-     * Eight failing Critic jobs: the second request spawns a Critic specialist, the two share the work, the base
-     * Critic falls below 0.35 first and is merged into the specialist, and the specialist, now the last agent
-     * that can compare results, is kept even though its score is low too.
+     * Eight failing Scout jobs (the Scout is still simulated, so failures can be forced): the second request
+     * spawns a Scout specialist, the two share the work, the base Scout falls below 0.35 first and is merged into
+     * the specialist, and the specialist, now the last agent that can find sources, is kept although weak too.
      */
     @Test
     void weakAgentsMergeButTheLastOneForATaskIsKept() throws Exception {
         for (int i = 0; i < 8; i++) {
-            postAs(owner, Map.of("taskType", "COMPARE_RESULTS", "payload", Map.of("simulateFailure", true)),
-                    W + "/tasks", workspaceId).andExpect(status().isAccepted());
+            findSources(true, null);
         }
-        JsonNode base = agent("Critic");
-        JsonNode specialist = agent("Critic specialist (COMPARE_RESULTS)");
+        JsonNode base = agent("Scout");
+        JsonNode specialist = agent("Scout specialist (FIND_SOURCES)");
 
         assertThat(base.get("state").asText()).isEqualTo("RETIRED");
         assertThat(base.get("mergedInto").asText()).isEqualTo(specialist.get("id").asText());
@@ -100,10 +97,12 @@ class DemoProfileTest extends ApiTestBase {
         assertThat(specialist.get("score").asDouble()).isLessThan(0.35);
     }
 
-    private void summarise(UUID nodeId, String agentId) throws Exception {
-        Map<String, Object> body = agentId == null
-                ? Map.of("taskType", "SUMMARISE", "nodeIds", List.of(nodeId))
-                : Map.of("taskType", "SUMMARISE", "nodeIds", List.of(nodeId), "agentId", agentId);
+    private void findSources(boolean fail, String agentId) throws Exception {
+        Map<String, Object> body = new java.util.HashMap<>(Map.of("taskType", "FIND_SOURCES",
+                "payload", Map.of("simulateFailure", fail)));
+        if (agentId != null) {
+            body.put("agentId", agentId);
+        }
         postAs(owner, body, W + "/tasks", workspaceId).andExpect(status().isAccepted());
     }
 

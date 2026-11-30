@@ -113,8 +113,8 @@ Follow the numbers 1 to 6.
 ## How to run
 
 So far there is the database and the backend API: auth, workspaces and sharing, the research map
-(nodes, links, topics, tags, notes, search, bulk import) and the agent engine (Controller, approvals, scoring,
-live feed; most agents are still simulated). LLM agents, experiments and the frontend come next.
+(nodes, links, topics, tags, notes, search, bulk import), the agent engine (Controller, approvals, scoring,
+live feed) and the language-model agents (Reader, Librarian, Linker, Critic). Experiments and the frontend come next.
 
 Needs: Docker Desktop and JDK 21 (`JAVA_HOME` pointing at it).
 Run every command from the repo root (the folder with `docker-compose.yml`).
@@ -131,10 +131,30 @@ The backend reads `.env` from the folder it is started in, which is always the r
    $b = New-Object byte[] 48; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); [Convert]::ToBase64String($b)
    ```
 
-2. Start PostgreSQL (with pgvector):
+2. Start PostgreSQL (with pgvector) and Ollama (the local language model, CPU only):
 
    ```powershell
-   docker compose up -d postgres
+   docker compose up -d postgres ollama
+   ```
+
+   The first time, download the two models (about 1.3 GB; the Ollama image itself is about 8.5 GB on disk):
+
+   ```powershell
+   docker compose exec ollama ollama pull qwen2.5:1.5b
+   ```
+
+   ```powershell
+   docker compose exec ollama ollama pull nomic-embed-text
+   ```
+
+   On an 8 GB laptop, close other heavy apps (browser tabs, Notion, Steam, other databases) while the agents run:
+   the local model needs about 2 GB and becomes very slow once Windows starts swapping (see docs/ARCHITECTURE.md,
+   section 9). No local model? Put `LLM_PROVIDER=gemini` and a `GEMINI_API_KEY` in `.env` instead.
+   `GET /api/v1/llm/status` tells you whether the model is ready. If it says Ollama is not reachable although the
+   container is running (this can happen after Docker Desktop restarts), recreate the container; the models are kept:
+
+   ```powershell
+   docker compose up -d --force-recreate ollama
    ```
 
 3. Start the backend on http://localhost:8080. Flyway creates the schema on first start:

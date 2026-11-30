@@ -5,6 +5,7 @@ import com.researchgraph.agent.AgentDtos.TaskRequest;
 import com.researchgraph.agent.AgentPicker.Candidate;
 import com.researchgraph.auth.CurrentUser;
 import com.researchgraph.common.ApiException;
+import com.researchgraph.experiment.ExperimentRepository;
 import com.researchgraph.graph.GraphLookup;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -34,6 +35,7 @@ public class ControllerAgent {
     private final AgentRegistry registry;
     private final AgentRunner runner;
     private final GraphLookup graphLookup;
+    private final ExperimentRepository experimentRepository;
     private final AgentProperties properties;
     private final RandomGenerator random = RandomGenerator.getDefault();
 
@@ -55,6 +57,9 @@ public class ControllerAgent {
         if (!nodeIds.isEmpty()) {
             payload.put("nodeIds", nodeIds);
         }
+        if (type == TaskType.COMPARE_RESULTS) {
+            checkCriticInput(workspaceId, payload);
+        }
         AgentAction action = new AgentAction();
         action.setWorkspaceId(workspaceId);
         action.setAgentId(agent.getId());
@@ -72,6 +77,25 @@ public class ControllerAgent {
         }
         spawnIfBusy(workspaceId, type, team);
         return ActionResponse.from(action, agent.getName());
+    }
+
+    /** The Critic needs something to compare: an experiment of this workspace, or both sets of numbers. */
+    private void checkCriticInput(UUID workspaceId, Map<String, Object> payload) {
+        Object experimentId = payload.get("experimentId");
+        if (experimentId != null) {
+            UUID id;
+            try {
+                id = UUID.fromString(experimentId.toString());
+            } catch (IllegalArgumentException e) {
+                throw ApiException.badRequest("experimentId is not a valid id");
+            }
+            experimentRepository.findById(id)
+                    .filter(experiment -> experiment.getWorkspaceId().equals(workspaceId))
+                    .orElseThrow(() -> ApiException.notFound("Experiment not found"));
+        } else if (!(payload.get("reported") instanceof Map<?, ?>) || !(payload.get("obtained") instanceof Map<?, ?>)) {
+            throw ApiException.badRequest(
+                    "COMPARE_RESULTS needs payload.experimentId, or payload.reported and payload.obtained metrics");
+        }
     }
 
     private Agent chosenByUser(List<Agent> team, UUID agentId, TaskType type) {

@@ -3,7 +3,9 @@ package com.researchgraph.live;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.researchgraph.support.FakeLlmConfig;
 import com.researchgraph.support.SharedPostgres;
+import org.springframework.context.annotation.Import;
 import java.lang.reflect.Type;
 import java.util.ArrayList;
 import java.util.List;
@@ -43,6 +45,7 @@ import org.testcontainers.containers.PostgreSQLContainer;
         "researchgraph.jwt.secret=test-secret-that-is-at-least-32-characters-long",
         "researchgraph.agents.run-inline=false",
         "researchgraph.agents.explore-rate=0"})
+@Import(FakeLlmConfig.class)
 class LiveFeedTest {
 
     @ServiceConnection

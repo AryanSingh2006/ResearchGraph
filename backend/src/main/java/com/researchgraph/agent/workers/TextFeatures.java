@@ -5,7 +5,10 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
-/** Turns text into lowercase keywords: stop words removed, a light plural strip ("networks" -> "network"). */
+/**
+ * Turns text into lowercase keywords: stop words and pure numbers removed (years from reference lists made papers
+ * look related), a light plural strip ("networks" -> "network").
+ */
 public final class TextFeatures {
 
     private static final Set<String> STOP_WORDS = Set.of(
@@ -23,7 +26,7 @@ public final class TextFeatures {
             return List.of();
         }
         return Arrays.stream(text.toLowerCase(Locale.ROOT).split("[^\\p{L}\\p{N}]+"))
-                .filter(word -> word.length() >= 3 && !STOP_WORDS.contains(word))
+                .filter(word -> word.length() >= 3 && !STOP_WORDS.contains(word) && !word.chars().allMatch(Character::isDigit))
                 .map(TextFeatures::stem)
                 .toList();
     }

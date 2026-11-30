@@ -3,6 +3,7 @@ package com.researchgraph.agent;
 import static com.researchgraph.timeline.MapEventService.payload;
 
 import com.researchgraph.agent.AgentWorker.WorkResult;
+import com.researchgraph.llm.LlmUnavailableException;
 import jakarta.annotation.PreDestroy;
 import java.time.Instant;
 import java.util.List;
@@ -20,9 +21,9 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Runs agent actions, each on its own virtual thread. Three short transactions per action:
- * claim (QUEUED -> RUNNING), work (the worker, which may write to the map), finish (DONE / FAILED + reward).
- * The work transaction is separate so a crashing worker rolls back only its own map writes.
+ * Runs agent actions, each on its own virtual thread: claim (QUEUED -> RUNNING, short transaction), work (the worker,
+ * no transaction around it; it writes through AgentTx), finish (DONE / FAILED + reward, short transaction).
+ * A model outage fails the action without a reward.
  */
 @Slf4j
 @Service
@@ -80,11 +81,13 @@ public class AgentRunner {
             pauseForDemo();
             WorkResult result;
             try {
-                result = tx.execute(status -> {
-                    AgentAction action = actionRepository.findById(actionId).orElseThrow();
-                    Agent agent = agentRepository.findById(action.getAgentId()).orElseThrow();
-                    return registry.workerFor(agent).work(action, agent);
-                });
+                // no transaction around the work: LLM calls are slow and must not hold a database connection
+                AgentAction action = actionRepository.findById(actionId).orElseThrow();
+                Agent agent = agentRepository.findById(action.getAgentId()).orElseThrow();
+                result = registry.workerFor(agent).work(action, agent);
+            } catch (LlmUnavailableException e) {
+                log.warn("Agent action {}: language model unavailable: {}", actionId, e.getMessage());
+                result = WorkResult.failedNoReward(payload("error", e.getMessage(), "infrastructure", true));
             } catch (RuntimeException e) {
                 log.warn("Agent action {} failed", actionId, e);
                 result = WorkResult.failed(payload("error", String.valueOf(e.getMessage())));

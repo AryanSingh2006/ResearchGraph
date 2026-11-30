@@ -9,8 +9,7 @@ import com.researchgraph.agent.AgentWorker;
 import lombok.RequiredArgsConstructor;
 
 /**
- * Stand-in for agents whose real version comes later (Scout, Librarian, Planner, EnvSetup, Runner, Debugger,
- * Critic). It does not touch the map; it reports what it would do. "simulateFailure": true in the task payload
+ * Stand-in for agents whose real version comes later (Scout, Planner, EnvSetup, Runner, Debugger). It does not touch the map; it reports what it would do. "simulateFailure": true in the task payload
  * makes it fail, so failure rewards and the retire rule can be shown before the real runner exists.
  */
 @RequiredArgsConstructor

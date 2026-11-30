@@ -10,7 +10,9 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.Map;
 import java.util.UUID;
+import org.junit.jupiter.api.AfterEach;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Import;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
@@ -22,19 +24,36 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.testcontainers.containers.PostgreSQLContainer;
 
-/** Full app over MockMvc against the shared Postgres. Requests commit, so every test uses fresh users. */
+/**
+ * Full app over MockMvc against the shared Postgres, with the fake LLM. Requests commit, so every test uses fresh
+ * users.
+ */
 @SpringBootTest(properties = {
         "researchgraph.jwt.secret=test-secret-that-is-at-least-32-characters-long",
         // agent jobs run on the request thread right after commit, and the best agent always wins
         "researchgraph.agents.run-inline=true",
-        "researchgraph.agents.explore-rate=0"})
+        "researchgraph.agents.explore-rate=0",
+        // the Reader may read pages from a test server on localhost
+        "researchgraph.fetch.allow-private-hosts=true",
+        // cut-offs that fit the fake model's hashed word vectors
+        "researchgraph.workers.cluster-similarity=0.3",
+        "researchgraph.workers.link-similarity=0.3"})
 @AutoConfigureMockMvc
+@Import(FakeLlmConfig.class)
 public abstract class ApiTestBase {
 
     protected static final String PASSWORD = "correct-horse-battery";
 
     @ServiceConnection
     static final PostgreSQLContainer<?> POSTGRES = SharedPostgres.CONTAINER;
+
+    @Autowired
+    protected FakeLlmClient llm;
+
+    @AfterEach
+    void resetFakeLlm() {
+        llm.reset();
+    }
 
     @Autowired
     protected MockMvc mvc;
