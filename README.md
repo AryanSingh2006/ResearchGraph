@@ -112,8 +112,9 @@ Follow the numbers 1 to 6.
 
 ## How to run
 
-So far there is the database and the backend API: auth, workspaces and sharing, and the research map
-(nodes, links, topics, tags, notes, search, bulk import). Agents, experiments and the frontend come next.
+So far there is the database and the backend API: auth, workspaces and sharing, the research map
+(nodes, links, topics, tags, notes, search, bulk import) and the agent engine (Controller, approvals, scoring,
+live feed; most agents are still simulated). LLM agents, experiments and the frontend come next.
 
 Needs: Docker Desktop and JDK 21 (`JAVA_HOME` pointing at it).
 Run every command from the repo root (the folder with `docker-compose.yml`).
@@ -147,6 +148,17 @@ The backend reads `.env` from the folder it is started in, which is always the r
 
    Try the API in Swagger UI at http://localhost:8080/swagger-ui.html: call `POST /auth/register`,
    copy the `accessToken`, press "Authorize" and paste it.
+
+   For a demo, start with the `demo` profile: agents pause 2 seconds per job so the live feed is easy to follow,
+   and agents retire after 3 bad ratings and specialists spawn after 2 repeats:
+
+   ```powershell
+   backend\mvnw -f backend\pom.xml spring-boot:run "-Dspring-boot.run.profiles=demo"
+   ```
+
+   The live feed is STOMP over WebSocket at `ws://localhost:8080/ws` (send the access token as an
+   `Authorization: Bearer ...` header in the CONNECT frame, then subscribe to
+   `/topic/workspaces/{workspaceId}/actions`, `/agents` or `/map`).
 
 4. Run the tests. They start their own throwaway Postgres in Docker, so Docker must be running:
 

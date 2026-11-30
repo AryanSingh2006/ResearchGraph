@@ -1,0 +1,142 @@
+package com.researchgraph.agent;
+
+import com.researchgraph.agent.AgentDtos.ActionResponse;
+import com.researchgraph.agent.AgentDtos.TaskRequest;
+import com.researchgraph.agent.AgentPicker.Candidate;
+import com.researchgraph.auth.CurrentUser;
+import com.researchgraph.common.ApiException;
+import com.researchgraph.graph.GraphLookup;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.random.RandomGenerator;
+import java.util.stream.Collectors;
+import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * The Controller: takes a task, picks the agent with the best score for that task type, creates the action
+ * (waiting for approval when the task is risky) and starts it. Also spawns specialists for busy task types.
+ * It is plain code, not an LLM, so every decision is predictable and testable.
+ */
+@Service
+@RequiredArgsConstructor
+public class ControllerAgent {
+
+    private final AgentRepository agentRepository;
+    private final AgentTaskScoreRepository scoreRepository;
+    private final AgentActionRepository actionRepository;
+    private final AgentRegistry registry;
+    private final AgentRunner runner;
+    private final GraphLookup graphLookup;
+    private final AgentProperties properties;
+    private final RandomGenerator random = RandomGenerator.getDefault();
+
+    @PreAuthorize("@workspaceAccess.canEdit(#workspaceId)")
+    @Transactional
+    public ActionResponse submit(UUID workspaceId, TaskRequest request) {
+        registry.ensureTeam(workspaceId);
+        TaskType type = request.taskType();
+        List<UUID> nodeIds = request.nodeIds() == null ? List.of() : List.copyOf(new LinkedHashSet<>(request.nodeIds()));
+        if (type.isNeedsNodes() && nodeIds.isEmpty()) {
+            throw ApiException.badRequest(type + " needs at least one node in nodeIds");
+        }
+        nodeIds.forEach(nodeId -> graphLookup.node(workspaceId, nodeId));
+
+        List<Agent> team = agentRepository.findByWorkspaceId(workspaceId);
+        Agent agent = request.agentId() != null ? chosenByUser(team, request.agentId(), type) : pickBest(team, type);
+
+        Map<String, Object> payload = new HashMap<>(request.payload() == null ? Map.of() : request.payload());
+        if (!nodeIds.isEmpty()) {
+            payload.put("nodeIds", nodeIds);
+        }
+        AgentAction action = new AgentAction();
+        action.setWorkspaceId(workspaceId);
+        action.setAgentId(agent.getId());
+        action.setTaskType(type);
+        action.setNeedsApproval(type.isNeedsApproval());
+        action.setStatus(type.isNeedsApproval() ? ActionStatus.WAITING_APPROVAL : ActionStatus.QUEUED);
+        action.setPayload(payload);
+        action.setSummary(describe(agent, type, nodeIds.size()));
+        action.setRequestedBy(CurrentUser.id());
+        actionRepository.saveAndFlush(action);
+        registry.publishAction(action);
+        registry.publish(agent);
+        if (action.getStatus() == ActionStatus.QUEUED) {
+            runner.dispatchAfterCommit(action.getId());
+        }
+        spawnIfBusy(workspaceId, type, team);
+        return ActionResponse.from(action, agent.getName());
+    }
+
+    private Agent chosenByUser(List<Agent> team, UUID agentId, TaskType type) {
+        Agent agent = team.stream().filter(a -> a.getId().equals(agentId)).findFirst()
+                .orElseThrow(() -> ApiException.notFound("Agent not found"));
+        if (!AgentRules.canTake(agent, type)) {
+            throw ApiException.conflict(agent.getName() + " cannot take " + type + " now (" + agent.getState() + ")");
+        }
+        return agent;
+    }
+
+    private Agent pickBest(List<Agent> team, TaskType type) {
+        List<Agent> capable = team.stream().filter(agent -> AgentRules.canTake(agent, type)).toList();
+        if (capable.isEmpty()) {
+            boolean paused = team.stream().anyMatch(agent -> AgentRules.canDo(agent, type));
+            throw ApiException.conflict(paused
+                    ? "Every agent that can do " + type + " is paused"
+                    : "No active agent can do " + type);
+        }
+        Map<UUID, Double> scores = scoresFor(capable, type);
+        Map<UUID, Long> open = actionRepository.countByAgent(capable.get(0).getWorkspaceId(), AgentRegistry.OPEN)
+                .stream().collect(Collectors.toMap(row -> (UUID) row[0], row -> (Long) row[1]));
+        List<Candidate> candidates = capable.stream()
+                .map(agent -> new Candidate(agent.getId(), scores.getOrDefault(agent.getId(), Agent.START_SCORE),
+                        open.getOrDefault(agent.getId(), 0L), agent.getCreatedAt()))
+                .toList();
+        UUID chosen = AgentPicker.pick(candidates, properties.exploreRate(), random).orElseThrow();
+        return capable.stream().filter(agent -> agent.getId().equals(chosen)).findFirst().orElseThrow();
+    }
+
+    /** Busy task type: once requested often enough, the best agent for it gets a specialist copy. */
+    private void spawnIfBusy(UUID workspaceId, TaskType type, List<Agent> team) {
+        long requests = actionRepository.countByWorkspaceIdAndTaskType(workspaceId, type);
+        if (!AgentRules.shouldSpawn(type, requests, team, properties)) {
+            return;
+        }
+        List<Agent> capable = team.stream().filter(agent -> AgentRules.canDo(agent, type)).toList();
+        if (capable.isEmpty()) {
+            return;
+        }
+        Map<UUID, Double> scores = scoresFor(capable, type);
+        Agent best = capable.stream()
+                .max(Comparator.comparingDouble(agent -> scores.getOrDefault(agent.getId(), Agent.START_SCORE)))
+                .orElseThrow();
+        registry.spawnSpecialist(best, type, scores.getOrDefault(best.getId(), Agent.START_SCORE));
+    }
+
+    private Map<UUID, Double> scoresFor(List<Agent> agents, TaskType type) {
+        return scoreRepository.findByAgentIdInAndTaskType(agents.stream().map(Agent::getId).toList(), type).stream()
+                .collect(Collectors.toMap(AgentTaskScore::getAgentId, AgentTaskScore::getScore));
+    }
+
+    private static String describe(Agent agent, TaskType type, int nodeCount) {
+        String scope = nodeCount == 0 ? "the whole map" : nodeCount == 1 ? "1 node" : nodeCount + " nodes";
+        String what = switch (type) {
+            case SUMMARISE -> "summarise " + scope;
+            case FIND_SOURCES -> "find related papers and datasets for " + scope;
+            case CLUSTER -> "group " + scope + " into topics";
+            case SUGGEST_LINKS -> "suggest links for " + scope;
+            case PLAN_EXPERIMENT -> "plan an experiment";
+            case SETUP_ENV -> "set up packages and data";
+            case RUN_EXPERIMENT -> "run the experiment";
+            case FIX_ERROR -> "fix the last error";
+            case COMPARE_RESULTS -> "compare results with the paper";
+        };
+        return agent.getName() + ": " + what;
+    }
+}

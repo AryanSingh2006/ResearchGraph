@@ -236,14 +236,38 @@ Left side: agents that help you understand. Right side: agents that run experime
 
 ### 4.2 Controller
 
-The Controller is a backend service, not an LLM. For every task it:
+The Controller (`agent/ControllerAgent.java`) is a backend service, not an LLM. For every task it:
 
-1. Reads the task type (for example `SUMMARISE`, `CLUSTER`, `SUGGEST_LINKS`, `PLAN_EXPERIMENT`, `FIX_ERROR`).
-2. Finds all active agents whose role can handle that type.
-3. Picks the one with the highest score. Ties go to the agent with fewer running tasks.
-4. Creates an `agent_action`. If the action is risky it goes to the approval queue first.
-5. Runs the action on a virtual thread and pushes progress to the live feed.
+1. Reads the task type (table below) and checks its input (nodes must be in the workspace).
+2. Finds the agents that can take it: right role, not PAUSED or RETIRED, and specialists only for their own task type.
+3. Picks the one with the highest score **for that task type**. Ties go to the agent with fewer open actions, then
+   the oldest. With a small chance (`explore-rate`) it picks a random capable agent instead, so a weaker agent
+   still gets rated. The caller can also name the agent (`agentId`).
+4. Creates an `agent_action`. If the task type is risky it waits in the approval queue first.
+5. Runs the action on a virtual thread (`AgentRunner`) and pushes every state change to the live feed.
 6. Records the reward when the result is judged, then checks the retire, merge and spawn rules.
+
+| Task type | Agent | Needs approval |
+|---|---|---|
+| `SUMMARISE` (needs nodeIds) | Reader | No |
+| `FIND_SOURCES` | Scout | No |
+| `CLUSTER` | Librarian | No |
+| `SUGGEST_LINKS` | Linker (two strategies: `embedding`, `keyword`) | No, each link is accepted or rejected later |
+| `PLAN_EXPERIMENT` | Planner | Yes |
+| `SETUP_ENV` | EnvSetup | Yes |
+| `RUN_EXPERIMENT` | Runner | Yes |
+| `FIX_ERROR` | Debugger | Yes |
+| `COMPARE_RESULTS` | Critic | No |
+
+Every agent is a database row (who, scores, state) plus a worker bean per role and strategy (how the job is done,
+interface `AgentWorker`). In phase 5 the Reader writes an extractive summary, the two Linkers are real algorithms
+(hashed word vectors and keyword / citation matching) and the other agents are simulated: they report what they
+would do, and `"simulateFailure": true` in the task payload makes them fail. Phases 6 and 7 replace the workers;
+the Controller, approvals, scoring and live feed stay the same.
+
+A new workspace gets its team on creation: Reader, Scout, Librarian, Linker (embeddings), Linker (keywords),
+Planner, EnvSetup, Runner, Debugger, Critic. On server start, actions left RUNNING are marked FAILED
+(`interrupted`, no reward) and QUEUED actions are started again.
 
 ### 4.3 Agent roles
 
@@ -271,8 +295,11 @@ Section 5 shows the full diagram.
 - Risky actions are saved in `agent_actions` with status `WAITING_APPROVAL` before anything happens.
   Risky means: running a script, installing a package, applying a new fix, deleting or merging nodes.
 - The queue is shown in the Approvals panel and sent to Telegram (`/approve 42`, `/reject 42`).
-- You can approve, reject, or redirect (edit the plan and send it back to the agent).
-- Approved actions run. Rejected actions are closed with reward 0.0.
+- You can approve, reject, or redirect (add instructions and change the payload; it stays in the queue and is
+  marked `redirected`).
+- Approved actions run. Rejected actions are closed with reward 0.0. Approving or rejecting anything that is not
+  waiting gives 409.
+- Pausing an agent keeps its queued work waiting; resuming starts it.
 - A workspace setting `autoApplyKnownFixes` lets fixes that already worked before skip the queue.
 - Every decision is stored with who made it and when.
 
@@ -282,28 +309,49 @@ Each finished action gets a reward between 0 and 1:
 
 | Outcome | Reward |
 |---|---|
-| Suggestion accepted / run succeeded | 1.0 |
-| Suggestion edited before accepting | 0.6 |
-| Run failed | 0.2 |
-| Suggestion or action rejected | 0.0 |
+| Suggested link accepted / action succeeded | 1.0 |
+| Suggested link edited before accepting / action redirected before approval, then succeeded | 0.6 |
+| Action failed | 0.2 |
+| Suggested link or action rejected | 0.0 |
 
-The agent score is an exponential moving average, so recent results count more:
+Linkers are rated per suggestion when you decide on it, not when their job finishes. Actions that were cut off by a
+server restart get no reward.
+
+The score is an exponential moving average, so recent results count more:
 
 ```text
-score_new = 0.8 * score_old + 0.2 * reward        (new agents start at 0.5)
+score_new = 0.8 * score_old + 0.2 * reward        (every task-type score starts at 0.5)
 ```
 
-Scores are kept per agent and per task type, so an agent can be strong at summaries and weak at links.
+Scores are kept **per agent and per task type** in `agent_task_scores` (`score`, `rated_count`), so an agent can be
+strong at one task and weak at another. `agents.score` on the agent card is the average of its task-type scores and
+`agents.rated_actions` the total. Example: 0.5, then a rejection (0.4), then a success (0.52), then a success (0.616).
 
 ### 4.7 Retire, merge and spawn rules
 
-- **Retire:** an agent with score below 0.35 after at least 10 rated actions is set to `RETIRED`.
-  It stops getting tasks but its history stays.
-- **Merge:** if a retiring agent has an active agent with the same role, it is merged into that agent
-  instead (action history moves over, the stronger agent keeps its score).
-- **Spawn:** when the same task type shows up 5 or more times in a workspace, the Controller creates a specialist
-  copy of the base role for it (for example "Sklearn Debugger"), starting at the base agent's score.
-- The user can retire, pause or restore any agent by hand. That is also recorded.
+All three use the task-type score and count. Thresholds come from config (`researchgraph.agents.*`).
+
+| Setting | Default | `demo` profile |
+|---|---|---|
+| `retire-below` | 0.35 | 0.35 |
+| `min-rated-actions` | 10 | 3 |
+| `spawn-after` | 5 | 2 |
+| `explore-rate` | 0.1 | 0.3 |
+| `simulated-delay` (pause per job, to follow the live feed) | 0s | 2s |
+
+- **When is an agent weak?** Its score for a task type is below `retire-below` after at least `min-rated-actions`
+  rated actions of that type.
+- **Merge:** a weak agent with another active agent of the same role **and strategy** (for example a specialist and
+  its base) is merged into the strongest of them: it is retired, `merged_into` is set and its action history moves over.
+- **Retire:** otherwise, if another active agent can do the task (for example the other Linker strategy), the weak
+  agent is retired. Its history stays.
+- **Keep:** if it is the last agent that can do the task, it stays, so a task type is never left with nobody.
+- **Spawn:** once a task type has been requested `spawn-after` times in a workspace and no active specialist exists
+  for it, the Controller copies the current best agent for that type as a specialist (same role and strategy,
+  starting at that agent's score for the type).
+- You can pause, resume, retire and restore any agent by hand.
+
+Run the backend with `--spring.profiles.active=demo` to see retire and spawn within a few clicks.
 
 ---
 
@@ -393,15 +441,17 @@ Errors always use one JSON body: `{ "timestamp", "status", "error", "message", "
 | PATCH | /workspaces/{wid}/notes/{noteId} | Edit a note |
 | DELETE | /workspaces/{wid}/notes/{noteId} | Delete a note |
 | GET | /workspaces/{wid}/search?q=&limit= | Search nodes (full text + typos), notes, tags and topics; note hits carry nodeId |
-| GET | /workspaces/{wid}/agents | List agents with state and score |
-| POST | /workspaces/{wid}/agents/{aid}/pause | Pause an agent |
-| POST | /workspaces/{wid}/agents/{aid}/resume | Resume an agent |
+| GET | /workspaces/{wid}/agents | The team: state, overall score, scores per task type, open actions |
+| POST | /workspaces/{wid}/agents/{aid}/pause | Pause an agent (its queued work waits) |
+| POST | /workspaces/{wid}/agents/{aid}/resume | Resume an agent and start its queued work |
 | POST | /workspaces/{wid}/agents/{aid}/retire | Retire an agent by hand |
-| POST | /workspaces/{wid}/tasks | Ask the Controller to do something (summarise, cluster, plan...) |
-| GET | /workspaces/{wid}/actions | Action log (filter by status, e.g. WAITING_APPROVAL) |
-| POST | /workspaces/{wid}/actions/{actId}/approve | Approve a held action |
-| POST | /workspaces/{wid}/actions/{actId}/reject | Reject a held action |
-| POST | /workspaces/{wid}/actions/{actId}/redirect | Edit the plan and send it back |
+| POST | /workspaces/{wid}/agents/{aid}/restore | Bring a retired agent back |
+| POST | /workspaces/{wid}/tasks | Give the Controller a task `{taskType, nodeIds?, payload?, agentId?}`; 202 with the action |
+| GET | /workspaces/{wid}/actions?status=&limit= | Action log, newest first (status=WAITING_APPROVAL is the approval queue) |
+| GET | /workspaces/{wid}/actions/{actId} | One action with its result and reward |
+| POST | /workspaces/{wid}/actions/{actId}/approve | Approve a waiting action; it runs |
+| POST | /workspaces/{wid}/actions/{actId}/reject | Reject a waiting action (reward 0.0) |
+| POST | /workspaces/{wid}/actions/{actId}/redirect | `{instructions, payload?}`: change the plan; it keeps waiting |
 | GET | /workspaces/{wid}/experiments | List experiments |
 | POST | /workspaces/{wid}/experiments | Create an experiment from a paper, question or idea |
 | GET | /workspaces/{wid}/experiments/{xid} | Experiment with runs and reproducibility card |
@@ -420,9 +470,9 @@ Map ids are always checked against the workspace in the path: an id from another
 
 ### Map events
 
-Every map write stores one row in `map_events` in the same transaction as the change, with the acting user,
-the entity id and a small payload of what changed. Reads and failed writes store nothing. The timeline replays
-these rows, and the live map feed (phase 5) will publish them.
+Every map write stores one row in `map_events` in the same transaction as the change, with the acting user or
+agent (`actor_user_id` / `actor_agent_id`), the entity id and a small payload of what changed. Reads and failed
+writes store nothing. The timeline replays these rows, and the live map feed publishes each one after commit.
 
 | Entity | Event types |
 |---|---|
@@ -434,15 +484,20 @@ these rows, and the live map feed (phase 5) will publish them.
 
 ### WebSocket topics (STOMP over `/ws`)
 
-The client connects with the JWT in the STOMP `CONNECT` header. The backend checks workspace membership on every subscribe.
+The handshake at `/ws` is public; the client must send `Authorization: Bearer <accessToken>` in the STOMP
+`CONNECT` frame, and every `SUBSCRIBE` is checked against workspace membership. Clients only listen (`SEND` is
+refused). Messages are sent after the database commit, in order per client, and always look like
+`{ "type": ..., "workspaceId": ..., "data": ... }`.
 
-| Topic | What arrives |
-|---|---|
-| /topic/workspaces/{wid}/agents | Agent state changes and score updates |
-| /topic/workspaces/{wid}/actions | New, approved, rejected and finished actions (the live agent feed) |
-| /topic/workspaces/{wid}/map | Node, edge and topic changes, so every open tab stays in sync |
-| /topic/runs/{rid}/log | Live stdout and stderr lines of a running experiment |
-| /user/queue/notifications | Personal messages, e.g. "an action needs your approval" |
+| Topic | type | data |
+|---|---|---|
+| /topic/workspaces/{wid}/actions | `ACTION_UPDATED` | the action, same shape as `GET /actions/{id}` (QUEUED, WAITING_APPROVAL, RUNNING, DONE, FAILED, REJECTED) |
+| /topic/workspaces/{wid}/agents | `AGENT_UPDATED` | the agent card, same shape as one item of `GET /agents` (state, scores, spawned, retired, merged) |
+| /topic/workspaces/{wid}/map | `MAP_EVENT` | one map event: `eventType`, `entityType`, `entityId`, actor user or agent, `payload` |
+| /topic/runs/{rid}/log | (phase 7) | Live stdout and stderr lines of a running experiment |
+| /user/queue/notifications | (later) | Personal messages, e.g. "an action needs your approval" |
+
+The broker is in memory, so this runs on one backend instance; several instances would need a RabbitMQ or Redis relay.
 
 ---
 
@@ -467,6 +522,7 @@ erDiagram
     NODES ||--o{ NOTES : "has"
     WORKSPACES ||--o{ AGENTS : "runs"
     AGENTS ||--o{ AGENT_ACTIONS : "performs"
+    AGENTS ||--o{ AGENT_TASK_SCORES : "scored per task type"
     AGENTS |o--o{ EDGES : "suggests"
     WORKSPACES ||--o{ EXPERIMENTS : "holds"
     NODES |o--o{ EXPERIMENTS : "based on"
@@ -528,8 +584,15 @@ erDiagram
         uuid id PK
         uuid workspace_id FK
         string role
+        string strategy
         string state
         float score
+    }
+    AGENT_TASK_SCORES {
+        uuid agent_id PK
+        string task_type PK
+        float score
+        int rated_count
     }
     AGENT_ACTIONS {
         uuid id PK

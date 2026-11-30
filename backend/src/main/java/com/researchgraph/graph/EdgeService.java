@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,6 +29,7 @@ public class EdgeService {
     private final EdgeRepository edgeRepository;
     private final GraphLookup lookup;
     private final MapEventService events;
+    private final ApplicationEventPublisher publisher;
 
     @PreAuthorize("@workspaceAccess.canView(#workspaceId)")
     @Transactional(readOnly = true)
@@ -122,6 +124,8 @@ public class EdgeService {
         events.record(workspaceId, eventType, edgeId, payload(
                 "sourceId", edge.getSourceId(), "targetId", edge.getTargetId(),
                 "createdByAgent", edge.getCreatedByAgent()));
+        // listeners run in this transaction, so the decision and the agent's reward are saved together
+        publisher.publishEvent(new LinkDecidedEvent(workspaceId, edgeId, edge.getCreatedByAgent(), decision));
         return EdgeResponse.from(edge);
     }
 }

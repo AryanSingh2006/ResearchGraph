@@ -1,5 +1,6 @@
 package com.researchgraph.workspace;
 
+import com.researchgraph.agent.AgentRegistry;
 import com.researchgraph.auth.CurrentUser;
 import com.researchgraph.common.ApiException;
 import com.researchgraph.workspace.WorkspaceDtos.WorkspaceRequest;
@@ -21,6 +22,7 @@ public class WorkspaceService {
     private final WorkspaceRepository workspaceRepository;
     private final WorkspaceMemberRepository memberRepository;
     private final WorkspaceAccess access;
+    private final AgentRegistry agentRegistry;
 
     @Transactional(readOnly = true)
     public List<WorkspaceResponse> listMine() {
@@ -32,7 +34,7 @@ public class WorkspaceService {
                 .toList();
     }
 
-    /** The creator becomes the owner, both on the workspace row and as a member. */
+    /** The creator becomes the owner, both on the workspace row and as a member, and the agent team is seeded. */
     @Transactional
     public WorkspaceResponse create(WorkspaceRequest request) {
         UUID userId = CurrentUser.id();
@@ -47,6 +49,7 @@ public class WorkspaceService {
         owner.setUserId(userId);
         owner.setRole(WorkspaceRole.OWNER);
         memberRepository.save(owner);
+        agentRegistry.ensureTeam(workspace.getId());
         return WorkspaceResponse.from(workspace, WorkspaceRole.OWNER);
     }
 

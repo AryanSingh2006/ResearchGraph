@@ -89,7 +89,7 @@ class AgentRepositoryTest extends PostgresTestBase {
         AgentAction action = new AgentAction();
         action.setWorkspaceId(workspaceId);
         action.setAgentId(agent.getId());
-        action.setTaskType("PLAN_EXPERIMENT");
+        action.setTaskType(TaskType.PLAN_EXPERIMENT);
         action.setStatus(status);
         action.setNeedsApproval(true);
         action.setSummary("Run train.py with and without dropout");

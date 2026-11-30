@@ -1,0 +1,9 @@
+# Demo profile: --spring.profiles.active=demo
+# Low thresholds so retire and spawn happen within a few clicks, and a short pause per job
+# so every step is visible in the live agent feed.
+researchgraph:
+  agents:
+    min-rated-actions: 3
+    spawn-after: 2
+    explore-rate: 0.3
+    simulated-delay: 2s

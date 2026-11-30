@@ -28,6 +28,13 @@ server:
   port: 8080
 
 researchgraph:
+  agents:
+    retire-below: 0.35
+    min-rated-actions: 10
+    spawn-after: 5
+    explore-rate: 0.1
+    simulated-delay: 0s
+    run-inline: false
   jwt:
     secret: ${JWT_SECRET:}
     access-ttl: 15m

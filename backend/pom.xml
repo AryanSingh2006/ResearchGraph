@@ -39,6 +39,11 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-security</artifactId>
         </dependency>
+        <!-- STOMP over WebSocket for the live agent feed -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-websocket</artifactId>
+        </dependency>
         <!-- built-in JWT validation filter plus the Nimbus encoder used to sign tokens -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

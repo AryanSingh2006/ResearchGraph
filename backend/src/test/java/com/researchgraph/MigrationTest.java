@@ -16,7 +16,7 @@ class MigrationTest extends PostgresTestBase {
         assertThat(tables).contains(
                 "users", "workspaces", "workspace_members", "share_links", "topics", "nodes", "edges",
                 "tags", "node_tags", "notes", "agents", "agent_actions", "experiments", "experiment_runs",
-                "fixes", "memory_entries", "map_events", "refresh_tokens");
+                "fixes", "memory_entries", "map_events", "refresh_tokens", "agent_task_scores");
     }
 
     @Test
@@ -31,6 +31,6 @@ class MigrationTest extends PostgresTestBase {
         Integer applied = jdbc.queryForObject(
                 "select count(*) from flyway_schema_history where success", Integer.class);
 
-        assertThat(applied).isEqualTo(7);
+        assertThat(applied).isEqualTo(8);
     }
 }

@@ -29,8 +29,9 @@ public class AgentAction extends BaseEntity {
     @Column(nullable = false)
     private UUID agentId;
 
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 64)
-    private String taskType;
+    private TaskType taskType;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
@@ -38,6 +39,10 @@ public class AgentAction extends BaseEntity {
 
     @Column(nullable = false)
     private boolean needsApproval;
+
+    /** The person changed the plan before approving it; a success then earns 0.6 instead of 1.0. */
+    @Column(nullable = false)
+    private boolean redirected;
 
     @Column(length = 500)
     private String summary;
@@ -50,6 +55,8 @@ public class AgentAction extends BaseEntity {
     private Map<String, Object> result;
 
     private Double reward;
+
+    private UUID requestedBy;
 
     private UUID decidedBy;
 

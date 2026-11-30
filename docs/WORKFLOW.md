@@ -213,29 +213,32 @@ Either way the outcome is saved, and a new fix that worked goes into the Fix Lib
 
 ```mermaid
 flowchart LR
-    RES("Agent finishes<br/>an action")
+    RES("Agent finishes a job<br/>or you decide on its link")
     REW("Reward<br/>accepted or success 1.0<br/>edited 0.6, failure 0.2<br/>rejected 0.0")
-    SC("Score update<br/>new = 0.8 x old + 0.2 x reward")
-    LOW{"Score below 0.35<br/>after 10 actions?"}
-    SAME{"Another agent<br/>with the same role?"}
+    SC("Score update for that task type<br/>new = 0.8 x old + 0.2 x reward")
+    LOW{"Below 0.35 after<br/>10 rated jobs of this type?<br/>(demo: 3)"}
+    SAME{"Active agent with<br/>same role and strategy?"}
+    OTHER{"Another active agent<br/>can do this task?"}
     MERGE("Merge<br/>into the stronger agent")
     RETIRE("Retire<br/>no more tasks")
     KEEP("Keep working<br/>higher score gets more tasks")
-    REP{"Same task type<br/>5 or more times?"}
-    SPAWN("Spawn a specialist<br/>e.g. Sklearn Debugger")
+    REP{"Task type asked for<br/>5 or more times? (demo: 2)"}
+    SPAWN("Spawn a specialist<br/>copy of the best agent")
 
     RES --> REW --> SC --> LOW
     LOW -->|"yes"| SAME
     LOW -->|"no"| KEEP
     SAME -->|"yes"| MERGE
-    SAME -->|"no"| RETIRE
+    SAME -->|"no"| OTHER
+    OTHER -->|"yes"| RETIRE
+    OTHER -->|"no, it is the last one"| KEEP
     RES --> REP
     REP -->|"yes"| SPAWN
 
     classDef user fill:#FDE2E4,stroke:#C9737D,stroke-width:1px,color:#1F2933
     classDef backend fill:#E3F1DF,stroke:#6BA368,stroke-width:1px,color:#1F2933
     classDef database fill:#ECE4F7,stroke:#8C6BB8,stroke-width:1px,color:#1F2933
-    class RES,LOW,SAME,MERGE,RETIRE,KEEP,REP,SPAWN backend
+    class RES,LOW,SAME,OTHER,MERGE,RETIRE,KEEP,REP,SPAWN backend
     class REW user
     class SC database
 ```
@@ -244,19 +247,20 @@ The reward box is pink because the reward mostly comes from your decisions (acce
 
 **In simple words**
 
-Every agent has a score, like a rating for a delivery driver.
-When you accept its work or its experiment succeeds, the score goes up. When you reject it or it fails, the score goes down.
+Every agent has a score for each kind of job, like a rating for a delivery driver.
+When you accept its work or its job succeeds, that score goes up. When you reject it or it fails, the score goes down.
 New results count more than old ones, so an agent can recover.
-Agents with a bad score for a long time are retired or merged into a better one.
+An agent that stays bad at a job is merged into a twin that does it better, or retired if a different agent can do
+the job; the last agent for a job is always kept.
 If the same kind of job keeps coming up, the Controller creates a specialist agent just for that job.
 
 | Step | What the user sees | What happens behind the scenes |
 |---|---|---|
-| Reward | Nothing extra, you just accept or reject | Reward value stored on the agent action |
-| Score update | Score bar on the agent card moves | Moving average updated per agent and task type |
-| Retire or merge | Agent card greys out with a reason | Agent state set to RETIRED, history kept |
-| Spawn | A new agent card appears | Specialist created from the base role |
-| Choosing agents | Better agents show up more in the feed | Controller picks the highest score for each task |
+| Reward | Nothing extra, you just accept, edit, reject or approve | Reward stored on the action, or on the link decision for Linkers |
+| Score update | Score bar on the agent card moves | Moving average updated for that agent and task type (`agent_task_scores`) |
+| Retire or merge | Agent card greys out | Agent set to RETIRED; on merge its history moves to the stronger twin |
+| Spawn | A new "specialist" agent card appears | Copy of the best agent for that task type |
+| Choosing agents | Better agents show up more in the feed | Controller picks the highest score for that task type, sometimes a random one to keep testing the others |
 
 ---
 

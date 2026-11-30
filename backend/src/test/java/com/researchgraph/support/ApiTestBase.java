@@ -23,7 +23,11 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import org.testcontainers.containers.PostgreSQLContainer;
 
 /** Full app over MockMvc against the shared Postgres. Requests commit, so every test uses fresh users. */
-@SpringBootTest(properties = "researchgraph.jwt.secret=test-secret-that-is-at-least-32-characters-long")
+@SpringBootTest(properties = {
+        "researchgraph.jwt.secret=test-secret-that-is-at-least-32-characters-long",
+        // agent jobs run on the request thread right after commit, and the best agent always wins
+        "researchgraph.agents.run-inline=true",
+        "researchgraph.agents.explore-rate=0"})
 @AutoConfigureMockMvc
 public abstract class ApiTestBase {
 
