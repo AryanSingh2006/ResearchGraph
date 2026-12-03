@@ -1,3 +1,8 @@
+--liquibase formatted sql
+
+--changeset researchgraph:005_timeline
+--rollback DROP TABLE map_events;
+
 -- append-only log of every map change, replayed by the timeline view
 CREATE TABLE map_events (
     id             bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,

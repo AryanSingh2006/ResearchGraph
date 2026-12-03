@@ -192,9 +192,13 @@ flowchart TB
 
 **In simple words**
 
-When an experiment breaks, the system first works out what kind of error it is.
-If it has seen this error before, it reuses the fix that worked last time.
-If not, the Debugger agent suggests a new fix, and you approve it if it changes something risky like installing a package.
+When an experiment breaks, the system first works out what kind of error it is
+(missing package, version clash, out of memory, timeout, data or config error).
+If it has seen this error before, it reuses the fix that worked last time; with the workspace setting
+`autoApplyKnownFixes` on, that happens without asking you.
+If not, the Debugger agent tries a built-in playbook fix (install an allowed package, halve the batch or data
+size, shorten training) and only then asks the AI model. New fixes wait for your approval, and a fix that rewrites
+part of the script makes the next run wait for approval too.
 It tries at most 3 times, so it never loops forever.
 Either way the outcome is saved, and a new fix that worked goes into the Fix Library for every future project.
 
@@ -204,7 +208,7 @@ Either way the outcome is saved, and a new fix that worked goes into the Fix Lib
 | Classify | A label such as "missing package" | Error classifier matches the log against known patterns |
 | Known fix | "Fix reused" badge | Fix Library lookup by error type and signature |
 | New fix | A fix card to approve | Debugger asks the AI model, then the fix waits in the approval queue |
-| Retry | Attempt counter, e.g. 2 of 3 | Same run again with the fix applied |
+| Retry | Attempt counter, e.g. 2 of 3 | A new run (attempt + 1) with the fix applied, linked to the failed one |
 | Save | Green or red result node | Run, fix and outcome stored as memory entries |
 
 ---

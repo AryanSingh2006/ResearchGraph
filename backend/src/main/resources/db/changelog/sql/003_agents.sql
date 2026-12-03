@@ -1,3 +1,10 @@
+--liquibase formatted sql
+
+--changeset researchgraph:003_agents
+--rollback ALTER TABLE edges DROP CONSTRAINT fk_edges_created_by_agent;
+--rollback DROP TABLE agent_actions;
+--rollback DROP TABLE agents;
+
 CREATE TABLE agents (
     id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     workspace_id  uuid             NOT NULL REFERENCES workspaces (id) ON DELETE CASCADE,

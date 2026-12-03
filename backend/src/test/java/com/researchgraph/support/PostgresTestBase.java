@@ -14,7 +14,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.testcontainers.containers.PostgreSQLContainer;
 
 /**
- * Runs Flyway against a real pgvector Postgres, then Hibernate validates every entity against that schema.
+ * Runs the Liquibase changelog against a real pgvector Postgres, then Hibernate validates every entity against that schema.
  * One container is shared by all test classes; each test rolls back its own data.
  */
 @DataJpaTest
@@ -40,7 +40,7 @@ public abstract class PostgresTestBase {
         User user = new User();
         user.setEmail("user-" + UUID.randomUUID() + "@example.com");
         user.setPasswordHash("not-a-real-hash");
-        user.setDisplayName("Test User");
+        user.setDisplayName("Test User " + UUID.randomUUID());
         return userRepository.saveAndFlush(user);
     }
 

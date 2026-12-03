@@ -17,7 +17,7 @@ class AuthControllerTest extends ApiTestBase {
     @Test
     void registerReturnsTokensAndUser() throws Exception {
         String email = "new-" + java.util.UUID.randomUUID() + "@example.com";
-        send(post("/api/v1/auth/register"), null, Map.of("email", email, "password", PASSWORD, "displayName", "Ada"))
+        send(post("/api/v1/auth/register"), null, Map.of("email", email, "password", PASSWORD, "displayName", "Ada " + java.util.UUID.randomUUID()))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.accessToken").isNotEmpty())
                 .andExpect(jsonPath("$.refreshToken").isNotEmpty())
@@ -34,6 +34,22 @@ class AuthControllerTest extends ApiTestBase {
                 Map.of("email", user.email().toUpperCase(), "password", PASSWORD, "displayName", "Copy"))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.message").value("This email is already registered"));
+    }
+
+    @Test
+    void registerRejectsTakenDisplayNameInAnyCaseAndTrimsIt() throws Exception {
+        String name = "Grace " + java.util.UUID.randomUUID();
+        send(post("/api/v1/auth/register"), null,
+                Map.of("email", "g-" + java.util.UUID.randomUUID() + "@example.com", "password", PASSWORD,
+                        "displayName", "  " + name + "  "))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.user.displayName").value(name));
+
+        send(post("/api/v1/auth/register"), null,
+                Map.of("email", "g-" + java.util.UUID.randomUUID() + "@example.com", "password", PASSWORD,
+                        "displayName", name.toUpperCase()))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value(AuthService.DISPLAY_NAME_TAKEN));
     }
 
     @Test

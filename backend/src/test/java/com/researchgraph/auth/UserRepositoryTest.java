@@ -43,4 +43,13 @@ class UserRepositoryTest extends PostgresTestBase {
         assertThatThrownBy(() -> userRepository.saveAndFlush(second))
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
+
+    @Test
+    void rejectsSameDisplayNameWithDifferentCase() {
+        userRepository.saveAndFlush(new User("lin@example.com", "hash", "Lin"));
+        assertThat(userRepository.existsByDisplayNameIgnoreCase("LIN")).isTrue();
+
+        assertThatThrownBy(() -> userRepository.saveAndFlush(new User("lin2@example.com", "hash", "lin")))
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
 }

@@ -57,11 +57,20 @@ class LiveFeedTest {
     @Autowired
     private TestRestTemplate rest;
 
+    @Autowired
+    private LiveFeed liveFeed;
+
     private final List<StompSession> sessions = new ArrayList<>();
 
     @AfterEach
     void disconnect() {
-        sessions.stream().filter(StompSession::isConnected).forEach(StompSession::disconnect);
+        for (StompSession session : sessions) {
+            try {
+                session.disconnect();
+            } catch (RuntimeException alreadyClosedByServer) {
+                // a refused subscribe closes the socket; isConnected() can still say true for a moment
+            }
+        }
     }
 
     @Test
@@ -92,6 +101,25 @@ class LiveFeedTest {
         Map<?, ?> data = (Map<?, ?>) mapEvent.get("data");
         assertThat(data.get("eventType")).isEqualTo("NODE_UPDATED");
         assertThat(data.get("actorAgentId")).isNotNull();
+    }
+
+    @Test
+    void runLogLinesReachMembers() throws Exception {
+        String token = register();
+        UUID workspaceId = UUID.fromString(post("/api/v1/workspaces", token, Map.of("name", "Runs")).get("id").toString());
+        UUID runId = UUID.randomUUID();
+
+        StompSession session = connect(token, new StompSessionHandlerAdapter() { }).get(5, TimeUnit.SECONDS);
+        BlockingQueue<Map<String, Object>> log =
+                subscribe(session, "/topic/workspaces/" + workspaceId + "/runs/" + runId + "/log");
+        Thread.sleep(500);
+
+        liveFeed.runLog(workspaceId, runId, "stdout", "epoch 40/400");
+
+        Map<String, Object> message = log.poll(10, TimeUnit.SECONDS);
+        assertThat(message).isNotNull();
+        assertThat(message.get("type")).isEqualTo("RUN_LOG");
+        assertThat(((Map<?, ?>) message.get("data")).get("line")).isEqualTo("epoch 40/400");
     }
 
     @Test
@@ -171,7 +199,7 @@ class LiveFeedTest {
 
     private String register() {
         Map<?, ?> body = post("/api/v1/auth/register", null, Map.of(
-                "email", "live-" + UUID.randomUUID() + "@example.com", "password", "live-password", "displayName", "Live"));
+                "email", "live-" + UUID.randomUUID() + "@example.com", "password", "live-password", "displayName", "Live " + UUID.randomUUID()));
         return body.get("accessToken").toString();
     }
 

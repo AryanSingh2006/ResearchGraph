@@ -1,0 +1,32 @@
+{
+  "nodes": [
+    {
+      "key": "paper",
+      "type": "PAPER",
+      "title": "Dropout: A Simple Way to Prevent Neural Networks from Overfitting",
+      "url": "https://jmlr.org/papers/v15/srivastava14a.html",
+      "content": "Srivastava, Hinton, Krizhevsky, Sutskever and Salakhutdinov, JMLR 15, 2014. Dropout randomly drops units and their connections during training, which stops units from co-adapting too much and reduces overfitting. At test time a single network with scaled-down weights is used."
+    },
+    {
+      "key": "dataset",
+      "type": "DATASET",
+      "title": "scikit-learn make_moons",
+      "url": "https://scikit-learn.org/stable/modules/generated/sklearn.datasets.make_moons.html",
+      "content": "Makes two interleaving half circles, a small two-class toy dataset. Noise adds Gaussian noise to the points."
+    },
+    {
+      "key": "question",
+      "type": "QUESTION",
+      "title": "Does dropout reduce overfitting on two-moons?",
+      "content": "Train the same small network with and without dropout on a small, noisy two-moons training set and compare test loss and the train-test gap."
+    }
+  ],
+  "experiment": {
+    "title": "Dropout on two-moons",
+    "question": "Does dropout reduce overfitting on two-moons?",
+    "sourceKey": "paper",
+    "template": "dropout_two_moons",
+    "params": {"dropout": 0.5, "seed": 0},
+    "reportedMetrics": {"test_accuracy": 0.8281, "generalization_gap": 0.1469, "test_loss": 1.0347}
+  }
+}

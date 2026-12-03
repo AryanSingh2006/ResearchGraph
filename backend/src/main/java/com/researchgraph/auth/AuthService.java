@@ -5,7 +5,9 @@ import com.researchgraph.auth.AuthDtos.RegisterRequest;
 import com.researchgraph.auth.AuthDtos.TokenResponse;
 import com.researchgraph.auth.AuthDtos.UserResponse;
 import com.researchgraph.common.ApiException;
+
 import java.time.Instant;
+
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -17,6 +19,7 @@ public class AuthService {
 
     static final String BAD_LOGIN = "Wrong email or password";
     static final String BAD_REFRESH = "Refresh token is invalid or expired";
+    static final String DISPLAY_NAME_TAKEN = "This display name is already taken";
 
     private final UserRepository userRepository;
     private final RefreshTokenRepository refreshTokenRepository;
@@ -26,13 +29,15 @@ public class AuthService {
     @Transactional
     public TokenResponse register(RegisterRequest request) {
         String email = request.email().trim();
+        String displayName = request.displayName().trim();
         if (userRepository.existsByEmailIgnoreCase(email)) {
             throw ApiException.conflict("This email is already registered");
         }
-        User user = new User();
-        user.setEmail(email);
-        user.setPasswordHash(passwordEncoder.encode(request.password()));
-        user.setDisplayName(request.displayName().trim());
+        if (userRepository.existsByDisplayNameIgnoreCase(displayName)) {
+            throw ApiException.conflict(DISPLAY_NAME_TAKEN);
+        }
+        String passwordHash = passwordEncoder.encode(request.password());
+        User user = new User(email, passwordHash, displayName);
         return tokenService.issue(userRepository.save(user));
     }
 
@@ -45,7 +50,9 @@ public class AuthService {
         return tokenService.issue(user);
     }
 
-    /** Rotation: the presented token is revoked and a new pair is issued. */
+    /**
+     * Rotation: the presented token is revoked and a new pair is issued.
+     */
     @Transactional
     public TokenResponse refresh(String refreshToken) {
         Instant now = Instant.now();

@@ -50,6 +50,18 @@ class AuthServiceTest {
     }
 
     @Test
+    void registerRejectsTakenDisplayName() {
+        when(userRepository.existsByDisplayNameIgnoreCase("Ada")).thenReturn(true);
+
+        assertThatThrownBy(() -> authService.register(new RegisterRequest("ada@example.com", "password1", " Ada ")))
+                .isInstanceOfSatisfying(ApiException.class, ex -> {
+                    assertThat(ex.getStatus()).isEqualTo(HttpStatus.CONFLICT);
+                    assertThat(ex.getMessage()).isEqualTo(AuthService.DISPLAY_NAME_TAKEN);
+                });
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
     void loginRejectsWrongPassword() {
         User user = new User();
         user.setPasswordHash("hash");

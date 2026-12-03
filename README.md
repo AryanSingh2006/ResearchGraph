@@ -82,7 +82,7 @@ Follow the numbers 1 to 6.
 | Part | Tech |
 |---|---|
 | Frontend | React 18, Vite, TypeScript, React Flow (@xyflow/react), Zustand, TanStack Query, Tailwind CSS, axios |
-| Backend | Spring Boot 3, Java 21 (virtual threads), Spring Security + JWT, Spring Data JPA, Flyway, WebSocket (STOMP) |
+| Backend | Spring Boot 3, Java 21 (virtual threads), Spring Security + JWT, Spring Data JPA, Liquibase, WebSocket (STOMP) |
 | Runner | Python 3.11, FastAPI, runs experiment scripts with time and memory limits |
 | Database | PostgreSQL 16 with pgvector |
 | AI model | Ollama on the local CPU by default, Gemini optional |
@@ -131,10 +131,11 @@ The backend reads `.env` from the folder it is started in, which is always the r
    $b = New-Object byte[] 48; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); [Convert]::ToBase64String($b)
    ```
 
-2. Start PostgreSQL (with pgvector) and Ollama (the local language model, CPU only):
+2. Start PostgreSQL (with pgvector), Ollama (the local language model, CPU only) and the experiment runner.
+   The first start builds the runner image (a few minutes):
 
    ```powershell
-   docker compose up -d postgres ollama
+   docker compose up -d postgres ollama runner
    ```
 
    The first time, download the two models (about 1.3 GB; the Ollama image itself is about 8.5 GB on disk):
@@ -157,7 +158,7 @@ The backend reads `.env` from the folder it is started in, which is always the r
    docker compose up -d --force-recreate ollama
    ```
 
-3. Start the backend on http://localhost:8080. Flyway creates the schema on first start:
+3. Start the backend on http://localhost:8080. Liquibase creates the schema on first start:
 
    ```powershell
    backend\mvnw -f backend\pom.xml spring-boot:run
@@ -178,12 +179,25 @@ The backend reads `.env` from the folder it is started in, which is always the r
 
    The live feed is STOMP over WebSocket at `ws://localhost:8080/ws` (send the access token as an
    `Authorization: Bearer ...` header in the CONNECT frame, then subscribe to
-   `/topic/workspaces/{workspaceId}/actions`, `/agents` or `/map`).
+   `/topic/workspaces/{workspaceId}/actions`, `/agents`, `/map`, `/runs` or `/runs/{runId}/log`).
+
+   To try the experiment loop, create a workspace and call
+   `POST /api/v1/workspaces/{workspaceId}/samples/dropout-two-moons`. It adds the Dropout paper, the make_moons
+   dataset and a question, and plans an experiment. Approve the waiting `RUN_EXPERIMENT` action
+   (`GET /actions?status=WAITING_APPROVAL`, then `POST /actions/{id}/approve`) and the run takes a few seconds.
+   `GET /experiments/{experimentId}` then shows the reproducibility card, and `POST .../what-if` with
+   `{"params": {"dropout": 0.0}}` runs it again without dropout. See samples/dropout-two-moons/README.md.
 
 4. Run the tests. They start their own throwaway Postgres in Docker, so Docker must be running:
 
    ```powershell
    backend\mvnw -f backend\pom.xml test
+   ```
+
+   The runner has its own tests; the limit tests need Linux, so run them in the container:
+
+   ```powershell
+   docker compose run --rm runner pytest
    ```
 
 To wipe the local database and start fresh: `docker compose down -v`.

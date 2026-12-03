@@ -243,7 +243,8 @@ The Controller (`agent/ControllerAgent.java`) is a backend service, not an LLM. 
 3. Picks the one with the highest score **for that task type**. Ties go to the agent with fewer open actions, then
    the oldest. With a small chance (`explore-rate`) it picks a random capable agent instead, so a weaker agent
    still gets rated. The caller can also name the agent (`agentId`).
-4. Creates an `agent_action`. If the task type is risky it waits in the approval queue first.
+4. Creates an `agent_action`. If the task type is risky it waits in the approval queue first. Workers can
+   chain follow-up tasks (Planner -> EnvSetup -> Runner -> Debugger / Critic) through the same path.
 5. Runs the action on a virtual thread (`AgentRunner`) and pushes every state change to the live feed.
 6. Records the reward when the result is judged, then checks the retire, merge and spawn rules.
 
@@ -253,18 +254,17 @@ The Controller (`agent/ControllerAgent.java`) is a backend service, not an LLM. 
 | `FIND_SOURCES` | Scout | No |
 | `CLUSTER` | Librarian | No |
 | `SUGGEST_LINKS` | Linker (two strategies: `embedding`, `keyword`) | No, each link is accepted or rejected later |
-| `PLAN_EXPERIMENT` | Planner | Yes |
-| `SETUP_ENV` | EnvSetup | Yes |
-| `RUN_EXPERIMENT` | Runner | Yes |
-| `FIX_ERROR` | Debugger | Yes |
+| `PLAN_EXPERIMENT` (needs `experimentId`) | Planner | No, it only writes the plan |
+| `SETUP_ENV` (needs `experimentId`) | EnvSetup | No, it only checks packages |
+| `RUN_EXPERIMENT` (needs `runId`) | Runner | Yes for the first run of a plan; retries and what-if runs of an approved script are queued directly |
+| `FIX_ERROR` (needs `runId`) | Debugger | Yes, except a known fix when the workspace has `autoApplyKnownFixes` |
 | `COMPARE_RESULTS` (needs `experimentId`, or `reported` + `obtained` in the payload) | Critic | No |
 
 Every agent is a database row (who, scores, state) plus a worker bean per role and strategy (how the job is done,
-interface `AgentWorker`). Since phase 6 the Reader, Librarian, embedding Linker and Critic use the language model
-(section 4.8), the keyword Linker uses plain keyword / citation matching on purpose, and Scout, Planner, EnvSetup,
-Runner and Debugger are still simulated: they report what they would do, and `"simulateFailure": true` in the task
-payload makes them fail. Phase 7 replaces the experiment workers; the Controller, approvals, scoring and live feed
-stay the same.
+interface `AgentWorker`). The Reader, Librarian, embedding Linker and Critic use the language model (section 4.8),
+the keyword Linker uses plain keyword / citation matching on purpose, and since phase 7 Planner, EnvSetup, Runner
+and Debugger are real (section 4.9). Only the Scout is still simulated: it reports what it would do, and
+`"simulateFailure": true` in the task payload makes it fail.
 
 A new workspace gets its team on creation: Reader, Scout, Librarian, Linker (embeddings), Linker (keywords),
 Planner, EnvSetup, Runner, Debugger, Critic. On server start, actions left RUNNING are marked FAILED
@@ -278,9 +278,9 @@ Planner, EnvSetup, Runner, Debugger, Critic. On server start, actions left RUNNI
 | Scout | Suggest related open papers and datasets | arXiv / Semantic Scholar APIs, LLM | Adding nodes: no (they come in as suggestions) |
 | Librarian | Embed nodes and group them into topics | Ollama embeddings, pgvector | No (topics can be edited) |
 | Linker | Suggest edges such as source -> topic or question -> answer, with a reason | pgvector, LLM | Suggestions only, you accept or reject |
-| Planner | Turn a paper, question or "what if" into a runnable plan and script | LLM, Fix Library | Yes, the plan |
-| EnvSetup | Work out packages, data files and config for the plan | pip allowlist, Fix Library | Yes, if it installs something new |
-| Runner | Send the script to the runner service and collect logs and metrics | runner HTTP | Yes (covered by plan approval) |
+| Planner | Pick a script template (or use the user's script), map the question to its parameters, write the plan | script templates, LLM | No, the first run is what gets approved |
+| EnvSetup | Work out packages from the script's imports and check them against the runner allowlist | runner `/packages` | No |
+| Runner | Send the script to the runner service, stream logs, save metrics and environment | runner HTTP | Yes for the first run of a plan |
 | Debugger | Classify an error, apply a known fix or write a new one | error classifier, Fix Library, LLM | Yes for new fixes, no for known fixes when the workspace allows auto-fix |
 | Critic | Compare obtained metrics with the paper and explain the gap | LLM | No |
 | Specialists | Copy of a base role tuned for one task type, e.g. "Sklearn Debugger" | same as base role | Same as base role |
@@ -294,15 +294,20 @@ Section 5 shows the full diagram.
 ### 4.5 Action approval queue
 
 - Risky actions are saved in `agent_actions` with status `WAITING_APPROVAL` before anything happens.
-  Risky means: running a script, installing a package, applying a new fix, deleting or merging nodes.
+  Risky means: the first run of a plan, applying a new fix, a fix that changes the script text, deleting or
+  merging nodes. Its payload shows the script, parameters and packages, so approving it is approving the plan.
+- Retries and what-if runs that only change parameters inside the template's schema are queued without a new
+  approval. Their payload stores `approvedVia` (the approved action), so every run traces back to a person.
+- Rejecting a waiting run cancels its queued run row.
 - The queue is shown in the Approvals panel and sent to Telegram (`/approve 42`, `/reject 42`).
 - You can approve, reject, or redirect (add instructions and change the payload; it stays in the queue and is
   marked `redirected`).
 - Approved actions run. Rejected actions are closed with reward 0.0. Approving or rejecting anything that is not
   waiting gives 409.
 - Pausing an agent keeps its queued work waiting; resuming starts it.
-- A workspace setting `autoApplyKnownFixes` lets fixes that already worked before skip the queue.
-- Every decision is stored with who made it and when.
+- A workspace setting `autoApplyKnownFixes` lets fixes that already worked before skip the queue. Only the
+  workspace owner can change settings.
+- Every decision (approve, reject, redirect) is stored with who made it and when.
 
 ### 4.6 Reward scoring
 
@@ -391,6 +396,28 @@ implementation:
 
 ---
 
+### 4.9 Experiment loop
+
+1. `POST /experiments` saves the experiment and submits `PLAN_EXPERIMENT`.
+2. Planner picks a template (first one: `dropout_two_moons`) or takes the script given, asks the model to map the
+   question to template parameters (checked against the parameter schema, defaults if the model is down or answers
+   nonsense), and submits `SETUP_ENV`.
+3. EnvSetup turns imports into packages (`sklearn` -> `scikit-learn`), checks the runner allowlist, creates run 1
+   (QUEUED) and submits `RUN_EXPERIMENT`, which waits for approval.
+4. Runner streams the script through the runner service. Success: metrics, environment and log saved, a RESULT
+   node linked to the source node with an accepted `PRODUCED` edge, a SUCCESS memory entry, and `COMPARE_RESULTS`
+   for the Critic. Failure: the error classifier stores the error class and a normalised signature, a FAILURE
+   memory entry is written, and `FIX_ERROR` is submitted while the attempt is below 3.
+5. Debugger looks for a known fix in the Fix Library (same error class and signature), then the playbook, then
+   asks the model (only parameter changes inside the schema, or a text replace that needs approval). The fix is
+   applied to a new run (attempt + 1, parent run, `fix_id`) and the retry is submitted. When the retry succeeds the
+   fix's success count goes up and a FIX memory entry is written. After 3 attempts the run stays FAILED.
+
+The reproducibility card on `GET /experiments/{xid}` shows the latest run's metrics next to the reported ones,
+the Critic's explanation, parameters, seed, packages and versions, runtime and the chain of fixes. Suggestions are
+plain rules over the parameter schema (more seeds, a nearby untried value, longer or shorter training when the
+train / test gap is large), at most five.
+
 ## 5. Agent lifecycle diagram
 
 ```mermaid
@@ -442,7 +469,7 @@ Errors always use one JSON body: `{ "timestamp", "status", "error", "message", "
 | GET | /workspaces | List my workspaces |
 | POST | /workspaces | Create a workspace |
 | GET | /workspaces/{wid} | Workspace details and settings |
-| PATCH | /workspaces/{wid} | Rename or change settings |
+| PATCH | /workspaces/{wid} | Rename (editor) or change settings (owner only) |
 | DELETE | /workspaces/{wid} | Delete a workspace (owner only) |
 | GET | /workspaces/{wid}/members | List members and roles |
 | POST | /workspaces/{wid}/members | Invite a member (OWNER, EDITOR, VIEWER) |
@@ -488,19 +515,22 @@ Errors always use one JSON body: `{ "timestamp", "status", "error", "message", "
 | POST | /workspaces/{wid}/actions/{actId}/approve | Approve a waiting action; it runs |
 | POST | /workspaces/{wid}/actions/{actId}/reject | Reject a waiting action (reward 0.0) |
 | POST | /workspaces/{wid}/actions/{actId}/redirect | `{instructions, payload?}`: change the plan; it keeps waiting |
+| GET | /llm/status | Which model provider is set up and whether it answers |
+| GET | /experiment-templates | Built-in script templates with their parameter schema |
 | GET | /workspaces/{wid}/experiments | List experiments |
-| POST | /workspaces/{wid}/experiments | Create an experiment from a paper, question or idea |
+| POST | /workspaces/{wid}/experiments | `{title, question?, sourceNodeId?, template? or script?, params?, reportedMetrics?}`; plans it |
 | GET | /workspaces/{wid}/experiments/{xid} | Experiment with runs and reproducibility card |
-| POST | /workspaces/{wid}/experiments/{xid}/runs | Start a run |
-| POST | /workspaces/{wid}/experiments/{xid}/what-if | Re-run with changed parameters |
-| GET | /workspaces/{wid}/runs/{rid} | Run status, logs, metrics, fixes used |
+| POST | /workspaces/{wid}/experiments/{xid}/runs | Start a new run of the approved plan |
+| POST | /workspaces/{wid}/experiments/{xid}/what-if | `{params}`: re-run with changed parameters (400 outside the schema) |
+| GET | /workspaces/{wid}/runs/{rid} | Run status, log, metrics, environment, fix used |
 | GET | /workspaces/{wid}/experiments/{xid}/suggestions | Next-best-experiment suggestions |
-| GET | /fixes | Fix Library (shared across my workspaces) |
-| GET | /fixes/{fid} | One fix with where it was used |
-| GET | /workspaces/{wid}/memory | Memory entries (successes, failures, fixes) |
-| GET | /workspaces/{wid}/timeline | Map events for replay (from, to) |
-| GET | /workspaces/{wid}/export?format= | Export links, notes and relationships (md, pdf or json) |
-| POST | /notify/telegram/link | Link a Telegram chat to my account with a one-time code |
+| POST | /workspaces/{wid}/samples/dropout-two-moons | Seed the Dropout two-moons sample (nodes and experiment) |
+| GET | /fixes?errorClass= | Fix Library (shared across users) |
+| GET | /fixes/{fid} | One fix with where it was used in my workspaces |
+| GET | /workspaces/{wid}/memory?outcome=&limit= | Memory entries (successes, failures, fixes) |
+| GET | /workspaces/{wid}/timeline | (later) Map events for replay (from, to) |
+| GET | /workspaces/{wid}/export?format= | (later) Export links, notes and relationships (md, pdf or json) |
+| POST | /notify/telegram/link | (later) Link a Telegram chat to my account with a one-time code |
 
 Map ids are always checked against the workspace in the path: an id from another workspace gets 404, like a missing one.
 
@@ -530,7 +560,8 @@ refused). Messages are sent after the database commit, in order per client, and 
 | /topic/workspaces/{wid}/actions | `ACTION_UPDATED` | the action, same shape as `GET /actions/{id}` (QUEUED, WAITING_APPROVAL, RUNNING, DONE, FAILED, REJECTED) |
 | /topic/workspaces/{wid}/agents | `AGENT_UPDATED` | the agent card, same shape as one item of `GET /agents` (state, scores, spawned, retired, merged) |
 | /topic/workspaces/{wid}/map | `MAP_EVENT` | one map event: `eventType`, `entityType`, `entityId`, actor user or agent, `payload` |
-| /topic/runs/{rid}/log | (phase 7) | Live stdout and stderr lines of a running experiment |
+| /topic/workspaces/{wid}/runs | `RUN_UPDATED` | a run changed status (QUEUED, RUNNING, SUCCEEDED, FAILED, CANCELLED) |
+| /topic/workspaces/{wid}/runs/{rid}/log | `RUN_LOG` | one log line: `runId`, `stream` (stdout or stderr), `line` |
 | /user/queue/notifications | (later) | Personal messages, e.g. "an action needs your approval" |
 
 The broker is in memory, so this runs on one backend instance; several instances would need a RabbitMQ or Redis relay.
@@ -679,7 +710,7 @@ The Fix Library (`fixes`) is not tied to one workspace, so a fix found in one pr
 ResearchGraph/
 ├── backend/              Spring Boot 3, Java 21, Maven wrapper
 │   ├── src/main/java/com/researchgraph/...
-│   ├── src/main/resources/db/migration/   Flyway SQL
+│   ├── src/main/resources/db/changelog/   Liquibase changelog (SQL changesets)
 │   ├── src/test/java/...
 │   └── Dockerfile
 ├── frontend/             React 18 + Vite + TypeScript
@@ -691,7 +722,7 @@ ResearchGraph/
 │   ├── tests/
 │   └── Dockerfile
 ├── extension/            Chrome extension (send open tabs)
-├── samples/              Demo data, e.g. Dropout on two-moons
+├── samples/              Demo data, e.g. Dropout on two-moons (script, seed nodes, reference metrics)
 ├── docs/                 ARCHITECTURE.md, WORKFLOW.md
 ├── docker-compose.yml
 ├── .env.example
@@ -703,7 +734,7 @@ ResearchGraph/
 | postgres | pgvector/pgvector:pg16 | 5432 | Volume `pgdata` |
 | backend | ./backend | 8080 | Depends on postgres, runner, ollama |
 | frontend | ./frontend (nginx) | 3000 | Static build; 5173 when running Vite in dev |
-| runner | ./runner | 8000 | Only reachable inside the compose network |
+| runner | ./runner | 8000 | Published on 127.0.0.1 only while the backend runs on the host; 1 GB, 1 CPU, read-only root |
 | ollama | ollama/ollama | 11434 | Volume `ollama` for downloaded models |
 
 ---
@@ -718,7 +749,7 @@ ResearchGraph/
 | backend JVM | about 700 MB | about 0.4 GB committed, working set 0.1-0.36 GB |
 | postgres | about 300 MB | under 60 MB with a small workspace |
 | Docker / WSL VM on Windows (holds the containers above plus Linux file cache) | not estimated | 3.6-3.9 GB, does not shrink by itself |
-| runner (one run at a time, capped) | up to 1 GB | phase 7 |
+| runner (one run at a time, capped) | up to 1 GB | 34 MB idle; 125 MB peak on the two-moons sample (2000 epochs, 4.6 s), measured 3 Dec 2026 |
 | frontend (nginx) | under 50 MB | phase 8 |
 
 **How it was measured** (30 Nov 2026): the laptop the team develops on (i5-11400H, 6 cores, 7.74 GB RAM, Windows 11,
@@ -767,9 +798,10 @@ No GPU-only packages. Agent work runs on virtual threads, so waiting on the LLM 
   Checked with method-level security on every service call, and on every WebSocket subscribe.
 - Share links are random tokens, read-only, revocable, with optional expiry.
 - Secrets only in `.env`, never in the repo.
-- Runner sandbox: runs as a non-root user in its own container, per-run timeout (default 120 s),
-  memory and CPU limits, pip installs only from an allowlist, a fresh temp folder per run that is deleted afterwards,
-  and no network access except the package index. The runner port is not published outside Docker.
+- Runner sandbox: runs as a non-root user in its own container, one run at a time, per-run timeout (default 120 s)
+  that kills the whole process group, memory, CPU-time, file-size and process limits, a fresh temp folder per run
+  that is deleted afterwards, and no network: the pinned allowlist packages are installed in the image, and a socket
+  guard blocks outgoing calls from scripts. The runner port is published on 127.0.0.1 only.
 - Risky agent actions always pass through the approval queue unless the workspace owner allows auto-apply for known fixes.
 
 ### Testing strategy

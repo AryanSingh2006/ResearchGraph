@@ -3,6 +3,7 @@ package com.researchgraph.auth;
 import com.researchgraph.auth.AuthDtos.TokenResponse;
 import com.researchgraph.auth.AuthDtos.UserResponse;
 import com.researchgraph.common.JwtProperties;
+
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -10,6 +11,7 @@ import java.security.SecureRandom;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.HexFormat;
+
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwsHeader;
@@ -18,7 +20,9 @@ import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.stereotype.Service;
 
-/** Issues a short-lived access JWT plus a long-lived, single-use refresh token. */
+/**
+ * Issues a short-lived access JWT plus a long-lived, single-use refresh token.
+ */
 @Service
 @RequiredArgsConstructor
 public class TokenService {

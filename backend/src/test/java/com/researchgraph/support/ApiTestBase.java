@@ -48,11 +48,15 @@ public abstract class ApiTestBase {
     static final PostgreSQLContainer<?> POSTGRES = SharedPostgres.CONTAINER;
 
     @Autowired
+    protected FakeRunnerClient runnerFake;
+
+    @Autowired
     protected FakeLlmClient llm;
 
     @AfterEach
     void resetFakeLlm() {
         llm.reset();
+        runnerFake.reset();
     }
 
     @Autowired
@@ -70,7 +74,7 @@ public abstract class ApiTestBase {
     protected TestUser register() throws Exception {
         String email = "user-" + UUID.randomUUID() + "@example.com";
         JsonNode body = read(send(post("/api/v1/auth/register"), null,
-                Map.of("email", email, "password", PASSWORD, "displayName", "Test User"))
+                Map.of("email", email, "password", PASSWORD, "displayName", "Test User " + UUID.randomUUID()))
                 .andExpect(status().isCreated()));
         return new TestUser(UUID.fromString(body.at("/user/id").asText()), email,
                 body.get("accessToken").asText(), body.get("refreshToken").asText());
@@ -101,6 +105,26 @@ public abstract class ApiTestBase {
     protected UUID createId(TestUser user, Object body, String path, Object... vars) throws Exception {
         JsonNode created = read(postAs(user, body, path, vars).andExpect(status().isCreated()));
         return UUID.fromString(created.get("id").asText());
+    }
+
+    /**
+     * An experiment on the built-in template. Planner and EnvSetup run inline, so when this returns the first run
+     * exists and its RUN_EXPERIMENT action waits for approval.
+     */
+    protected JsonNode plannedExperiment(TestUser user, UUID workspaceId, Map<String, Object> extra) throws Exception {
+        Map<String, Object> body = new java.util.HashMap<>(Map.of("title", "Dropout on two-moons",
+                "template", "dropout_two_moons", "reportedMetrics", Map.of("test_accuracy", 0.83)));
+        body.putAll(extra);
+        JsonNode created = read(postAs(user, body, "/api/v1/workspaces/{id}/experiments", workspaceId)
+                .andExpect(status().isCreated()));
+        return read(getAs(user, "/api/v1/workspaces/{id}/experiments/{x}", workspaceId, created.get("id").asText())
+                .andExpect(status().isOk()));
+    }
+
+    /** Id of the action that runs the experiment's latest run. */
+    protected String runActionId(JsonNode experiment) {
+        JsonNode runs = experiment.get("runs");
+        return runs.get(runs.size() - 1).get("agentActionId").asText();
     }
 
     /** Map event types of a workspace, oldest first. */

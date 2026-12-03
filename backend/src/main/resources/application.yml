@@ -15,6 +15,8 @@ spring:
     hikari:
       # pg_trgm default (0.6) misses one-word typos like "nueral" for "neural" (0.43)
       connection-init-sql: SET pg_trgm.word_similarity_threshold = 0.4
+  liquibase:
+    change-log: classpath:db/changelog/db.changelog-master.yaml
   jpa:
     open-in-view: false
     hibernate:
@@ -46,6 +48,13 @@ researchgraph:
     allow-private-hosts: false
     timeout: 15s
     max-bytes: 10485760
+  runner:
+    url: ${RUNNER_URL:http://localhost:8000}
+    request-timeout: 10s
+    # per run; the runner kills the script after this
+    run-timeout-seconds: 120
+    memory-mb: 768
+    max-log-chars: 20000
   workers:
     reader-chunk-chars: 6000
     reader-max-chunks: 6

@@ -1,3 +1,11 @@
+--liquibase formatted sql
+
+--changeset researchgraph:004_experiments_memory
+--rollback DROP TABLE memory_entries;
+--rollback DROP TABLE fixes;
+--rollback DROP TABLE experiment_runs;
+--rollback DROP TABLE experiments;
+
 CREATE TABLE experiments (
     id               uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     workspace_id     uuid         NOT NULL REFERENCES workspaces (id) ON DELETE CASCADE,

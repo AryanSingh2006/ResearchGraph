@@ -1,3 +1,8 @@
+--liquibase formatted sql
+
+--changeset researchgraph:007_refresh_tokens
+--rollback DROP TABLE refresh_tokens;
+
 -- only a SHA-256 hash of each refresh token is stored, never the token itself
 CREATE TABLE refresh_tokens (
     id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),

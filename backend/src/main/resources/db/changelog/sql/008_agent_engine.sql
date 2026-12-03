@@ -1,3 +1,13 @@
+--liquibase formatted sql
+
+--changeset researchgraph:008_agent_engine
+--rollback DROP INDEX ix_agent_actions_workspace_task;
+--rollback DROP TABLE agent_task_scores;
+--rollback ALTER TABLE agent_actions DROP CONSTRAINT ck_agent_actions_task_type;
+--rollback ALTER TABLE agent_actions DROP COLUMN requested_by;
+--rollback ALTER TABLE agent_actions DROP COLUMN redirected;
+--rollback ALTER TABLE agents DROP COLUMN strategy;
+
 -- Phase 5: agent engine. New columns and a per-task-type score table; earlier migrations stay as they are.
 
 -- How the agent does its job, e.g. the two Linkers: 'embedding' and 'keyword'

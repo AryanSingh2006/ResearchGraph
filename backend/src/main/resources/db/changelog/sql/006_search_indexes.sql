@@ -1,3 +1,33 @@
+--liquibase formatted sql
+
+--changeset researchgraph:006_search_indexes
+--rollback DROP INDEX ix_nodes_title_trgm;
+--rollback DROP INDEX ix_tags_name_trgm;
+--rollback DROP INDEX ix_topics_name_trgm;
+--rollback DROP INDEX ix_nodes_embedding;
+--rollback DROP INDEX ix_workspaces_owner;
+--rollback DROP INDEX ix_workspace_members_user;
+--rollback DROP INDEX ix_share_links_workspace;
+--rollback DROP INDEX ix_topics_workspace;
+--rollback DROP INDEX ix_nodes_workspace;
+--rollback DROP INDEX ix_nodes_topic;
+--rollback DROP INDEX ix_edges_workspace_status;
+--rollback DROP INDEX ix_edges_source;
+--rollback DROP INDEX ix_edges_target;
+--rollback DROP INDEX ix_node_tags_tag;
+--rollback DROP INDEX ix_notes_node;
+--rollback DROP INDEX ix_notes_workspace;
+--rollback DROP INDEX ix_agents_workspace;
+--rollback DROP INDEX ix_agent_actions_workspace_status;
+--rollback DROP INDEX ix_agent_actions_agent;
+--rollback DROP INDEX ix_experiments_workspace;
+--rollback DROP INDEX ix_experiment_runs_experiment;
+--rollback DROP INDEX ix_memory_entries_workspace;
+--rollback DROP INDEX ix_memory_entries_run;
+--rollback DROP INDEX ix_map_events_workspace_created;
+--rollback ALTER TABLE notes DROP COLUMN search_vector;
+--rollback ALTER TABLE nodes DROP COLUMN search_vector;
+
 -- Full text search: weighted tsvector kept up to date by Postgres itself
 ALTER TABLE nodes
     ADD COLUMN search_vector tsvector GENERATED ALWAYS AS (

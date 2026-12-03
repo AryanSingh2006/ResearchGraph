@@ -23,4 +23,10 @@ public class User extends BaseEntity {
 
     @Column(nullable = false, length = 100)
     private String displayName;
+
+    public User(String email, String passwordHash, String displayName){
+        this.email = email;
+        this.passwordHash = passwordHash;
+        this.displayName = displayName;
+    }
 }

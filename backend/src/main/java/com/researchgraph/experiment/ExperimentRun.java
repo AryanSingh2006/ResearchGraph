@@ -7,7 +7,9 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Table;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import lombok.Getter;
@@ -58,4 +60,22 @@ public class ExperimentRun extends BaseEntity {
     private Instant startedAt;
 
     private Instant finishedAt;
+
+    private String script;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(nullable = false)
+    private List<String> packages = new ArrayList<>();
+
+    /** Python and package versions the runner used. */
+    @JdbcTypeCode(SqlTypes.JSON)
+    private Map<String, Object> environment;
+
+    /** The fix that produced this retry. */
+    private UUID fixId;
+
+    private UUID agentActionId;
+
+    @Column(length = 500)
+    private String errorSignature;
 }

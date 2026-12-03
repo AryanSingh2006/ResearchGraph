@@ -1,0 +1,7 @@
+# Packages an experiment script may ask for. One pinned requirement per line.
+# The Docker image builds a local wheelhouse from this file; runs never install from the internet.
+numpy==2.2.6
+scipy==1.15.3
+scikit-learn==1.6.1
+pandas==2.2.3
+matplotlib==3.10.3

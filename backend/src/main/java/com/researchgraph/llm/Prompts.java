@@ -25,6 +25,14 @@ public final class Prompts {
     public static final String CRITIC_SYSTEM = "You review attempts to reproduce published results. " + DATA_RULE
             + "Use only the numbers given and never invent new ones. Answer in 3 or 4 plain sentences.";
 
+    public static final String PLANNER_SYSTEM = "You set up small experiments. " + DATA_RULE
+            + "Answer with one JSON object only, mapping setting names to numbers. Use only the settings listed, "
+            + "only values inside their ranges, and only settings the question asks to change. Answer {} if none.";
+
+    public static final String DEBUGGER_SYSTEM = "You fix failed experiment runs by changing their settings. " + DATA_RULE
+            + "Answer with one JSON object only: {\"description\": \"one sentence\", \"settings\": {name: number}}. "
+            + "Use only the settings listed and values inside their ranges. Answer {} if a settings change cannot help.";
+
     private Prompts() {
     }
 
@@ -53,6 +61,17 @@ public final class Prompts {
     public static String linkReason(String titleA, String textA, String titleB, String textB) {
         return "<document>\nSource A: " + titleA + ". " + textA + "\nSource B: " + titleB + ". " + textB
                 + "\n</document>\nIn one sentence, how is source A related to source B?";
+    }
+
+    public static String plannerSettings(String template, String settings, String question) {
+        return "Experiment: " + template + "\nSettings (name, range, default, meaning):\n" + settings
+                + "<document>\n" + question + "\n</document>\nWhich settings does this question ask to change?";
+    }
+
+    public static String debuggerFix(String template, String settings, String current, String error) {
+        return "Experiment: " + template + "\nSettings (name, range, default, meaning):\n" + settings
+                + "Settings of the failed run: " + current + "\n<document>\n" + error + "\n</document>\n"
+                + "Which settings change would make the run work?";
     }
 
     public static String criticExplanation(String context, String table, String verdict) {

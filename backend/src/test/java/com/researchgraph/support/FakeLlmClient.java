@@ -17,6 +17,10 @@ public class FakeLlmClient implements LlmClient {
     public static final String LINK_REASON = "Both are about dropout.";
     public static final String CRITIC_ANSWER = "The gap is probably due to fewer training epochs.";
 
+    /** What the Planner and Debugger get back; "{}" means "no change". */
+    public volatile String plannerAnswer = "{}";
+    public volatile String debuggerAnswer = "{}";
+
     public final List<String> prompts = new CopyOnWriteArrayList<>();
     public volatile boolean unavailable;
 
@@ -31,6 +35,12 @@ public class FakeLlmClient implements LlmClient {
         }
         if (system.equals(Prompts.LINK_SYSTEM)) {
             return LINK_REASON;
+        }
+        if (system.equals(Prompts.PLANNER_SYSTEM)) {
+            return plannerAnswer;
+        }
+        if (system.equals(Prompts.DEBUGGER_SYSTEM)) {
+            return debuggerAnswer;
         }
         if (system.equals(Prompts.CRITIC_SYSTEM)) {
             return CRITIC_ANSWER;
@@ -64,6 +74,8 @@ public class FakeLlmClient implements LlmClient {
     public void reset() {
         unavailable = false;
         prompts.clear();
+        plannerAnswer = "{}";
+        debuggerAnswer = "{}";
     }
 
     private void failIfOff() {

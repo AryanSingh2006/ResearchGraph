@@ -70,6 +70,10 @@ public class WorkspaceService {
             workspace.setDescription(request.description());
         }
         if (request.settings() != null) {
+            // settings decide what agents may do without asking (autoApplyKnownFixes), so only the owner changes them
+            if (!access.isOwner(workspaceId)) {
+                throw new org.springframework.security.access.AccessDeniedException("Only the owner can change settings");
+            }
             workspace.setSettings(request.settings());
         }
         workspaceRepository.saveAndFlush(workspace);

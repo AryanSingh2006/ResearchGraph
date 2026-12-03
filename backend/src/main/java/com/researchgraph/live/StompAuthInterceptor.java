@@ -28,7 +28,7 @@ import org.springframework.stereotype.Component;
 public class StompAuthInterceptor implements ChannelInterceptor {
 
     private static final Pattern WORKSPACE_TOPIC =
-            Pattern.compile("^/topic/workspaces/([0-9a-fA-F-]{36})/(actions|agents|map)$");
+            Pattern.compile("^/topic/workspaces/([0-9a-fA-F-]{36})/(actions|agents|map|runs|runs/[0-9a-fA-F-]{36}/log)$");
 
     private final JwtDecoder jwtDecoder;
     private final WorkspaceMemberRepository memberRepository;

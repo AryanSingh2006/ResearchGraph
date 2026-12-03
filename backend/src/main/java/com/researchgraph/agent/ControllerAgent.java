@@ -6,6 +6,8 @@ import com.researchgraph.agent.AgentPicker.Candidate;
 import com.researchgraph.auth.CurrentUser;
 import com.researchgraph.common.ApiException;
 import com.researchgraph.experiment.ExperimentRepository;
+import com.researchgraph.experiment.ExperimentRun;
+import com.researchgraph.experiment.ExperimentRunRepository;
 import com.researchgraph.graph.GraphLookup;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -36,6 +38,7 @@ public class ControllerAgent {
     private final AgentRunner runner;
     private final GraphLookup graphLookup;
     private final ExperimentRepository experimentRepository;
+    private final ExperimentRunRepository runRepository;
     private final AgentProperties properties;
     private final RandomGenerator random = RandomGenerator.getDefault();
 
@@ -60,15 +63,36 @@ public class ControllerAgent {
         if (type == TaskType.COMPARE_RESULTS) {
             checkCriticInput(workspaceId, payload);
         }
+        checkExperimentInput(workspaceId, type, payload);
+        AgentAction action = create(workspaceId, agent, team, type, payload, type.isNeedsApproval(), CurrentUser.id(),
+                nodeIds.size());
+        return ActionResponse.from(action, agent.getName());
+    }
+
+    /**
+     * Work an agent hands on by itself, such as Planner to EnvSetup to Runner. There is no permission check
+     * because it continues a request that was checked; requestedBy stays the person who started the chain.
+     * waitForApproval can only be false for steps already covered by an earlier approval (the caller decides).
+     */
+    @Transactional
+    public AgentAction submitFollowUp(UUID workspaceId, TaskType type, Map<String, Object> payload,
+                                      boolean waitForApproval, UUID requestedBy) {
+        List<Agent> team = agentRepository.findByWorkspaceId(workspaceId);
+        Agent agent = pickBest(team, type);
+        return create(workspaceId, agent, team, type, new HashMap<>(payload), waitForApproval, requestedBy, 0);
+    }
+
+    private AgentAction create(UUID workspaceId, Agent agent, List<Agent> team, TaskType type,
+                               Map<String, Object> payload, boolean waitForApproval, UUID requestedBy, int nodeCount) {
         AgentAction action = new AgentAction();
         action.setWorkspaceId(workspaceId);
         action.setAgentId(agent.getId());
         action.setTaskType(type);
-        action.setNeedsApproval(type.isNeedsApproval());
-        action.setStatus(type.isNeedsApproval() ? ActionStatus.WAITING_APPROVAL : ActionStatus.QUEUED);
+        action.setNeedsApproval(waitForApproval);
+        action.setStatus(waitForApproval ? ActionStatus.WAITING_APPROVAL : ActionStatus.QUEUED);
         action.setPayload(payload);
-        action.setSummary(describe(agent, type, nodeIds.size()));
-        action.setRequestedBy(CurrentUser.id());
+        action.setSummary(describe(agent, type, nodeCount));
+        action.setRequestedBy(requestedBy);
         actionRepository.saveAndFlush(action);
         registry.publishAction(action);
         registry.publish(agent);
@@ -76,7 +100,41 @@ public class ControllerAgent {
             runner.dispatchAfterCommit(action.getId());
         }
         spawnIfBusy(workspaceId, type, team);
-        return ActionResponse.from(action, agent.getName());
+        return action;
+    }
+
+    /** Experiment jobs work on an experiment (plan, set up) or on one run (run, fix) of this workspace. */
+    private void checkExperimentInput(UUID workspaceId, TaskType type, Map<String, Object> payload) {
+        switch (type) {
+            case PLAN_EXPERIMENT, SETUP_ENV -> {
+                UUID id = idIn(payload, "experimentId", type);
+                experimentRepository.findById(id)
+                        .filter(experiment -> experiment.getWorkspaceId().equals(workspaceId))
+                        .orElseThrow(() -> ApiException.notFound("Experiment not found"));
+            }
+            case RUN_EXPERIMENT, FIX_ERROR -> {
+                UUID id = idIn(payload, "runId", type);
+                ExperimentRun run = runRepository.findById(id).orElseThrow(() -> ApiException.notFound("Run not found"));
+                experimentRepository.findById(run.getExperimentId())
+                        .filter(experiment -> experiment.getWorkspaceId().equals(workspaceId))
+                        .orElseThrow(() -> ApiException.notFound("Run not found"));
+                payload.put("experimentId", run.getExperimentId());
+            }
+            default -> {
+            }
+        }
+    }
+
+    private static UUID idIn(Map<String, Object> payload, String key, TaskType type) {
+        Object value = payload.get(key);
+        if (value == null) {
+            throw ApiException.badRequest(type + " needs payload." + key);
+        }
+        try {
+            return UUID.fromString(value.toString());
+        } catch (IllegalArgumentException e) {
+            throw ApiException.badRequest(key + " is not a valid id");
+        }
     }
 
     /** The Critic needs something to compare: an experiment of this workspace, or both sets of numbers. */

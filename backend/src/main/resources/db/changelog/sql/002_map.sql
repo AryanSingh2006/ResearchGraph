@@ -1,3 +1,13 @@
+--liquibase formatted sql
+
+--changeset researchgraph:002_map
+--rollback DROP TABLE notes;
+--rollback DROP TABLE node_tags;
+--rollback DROP TABLE tags;
+--rollback DROP TABLE edges;
+--rollback DROP TABLE nodes;
+--rollback DROP TABLE topics;
+
 CREATE TABLE topics (
     id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     workspace_id uuid         NOT NULL REFERENCES workspaces (id) ON DELETE CASCADE,

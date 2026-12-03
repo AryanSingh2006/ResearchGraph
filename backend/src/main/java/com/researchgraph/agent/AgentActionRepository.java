@@ -53,4 +53,14 @@ public interface AgentActionRepository extends JpaRepository<AgentAction, UUID> 
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("update AgentAction a set a.agentId = :to where a.agentId = :from")
     int reassign(@Param("from") UUID from, @Param("to") UUID to);
+
+    /** The Critic's latest finished comparison for an experiment, for the reproducibility card. */
+    @Query(value = """
+            select * from agent_actions
+            where workspace_id = :workspaceId and task_type = 'COMPARE_RESULTS' and status = 'DONE'
+              and result ->> 'experimentId' = :experimentId
+            order by finished_at desc limit 1
+            """, nativeQuery = true)
+    Optional<AgentAction> findLatestComparison(@Param("workspaceId") UUID workspaceId,
+                                               @Param("experimentId") String experimentId);
 }

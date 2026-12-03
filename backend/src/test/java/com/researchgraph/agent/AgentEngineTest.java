@@ -75,7 +75,7 @@ class AgentEngineTest extends ApiTestBase {
 
     @Test
     void riskyTaskWaitsForApprovalThenRuns() throws Exception {
-        String actionId = submit("RUN_EXPERIMENT", Map.of());
+        String actionId = runAction();
         getAs(owner, W + "/actions/{a}", workspaceId, actionId)
                 .andExpect(jsonPath("$.status").value("WAITING_APPROVAL"))
                 .andExpect(jsonPath("$.needsApproval").value(true));
@@ -88,7 +88,7 @@ class AgentEngineTest extends ApiTestBase {
                 .andExpect(jsonPath("$.status").value("DONE"))
                 .andExpect(jsonPath("$.reward").value(1.0))
                 .andExpect(jsonPath("$.decidedBy").value(owner.id().toString()))
-                .andExpect(jsonPath("$.result.simulated").value(true));
+                .andExpect(jsonPath("$.result.status").value("SUCCEEDED"));
         postAs(owner, null, W + "/actions/{a}/approve", workspaceId, actionId)
                 .andExpect(status().isConflict());
         assertThat(taskScore("Runner", "RUN_EXPERIMENT")).isEqualTo(0.6);
@@ -96,36 +96,40 @@ class AgentEngineTest extends ApiTestBase {
 
     @Test
     void failureRejectionAndRedirectEarnDifferentRewards() throws Exception {
-        String failing = submit("RUN_EXPERIMENT", Map.of("simulateFailure", true));
+        String failing = runAction();
+        runnerFake.fail("ModuleNotFoundError: No module named 'torch'");
         postAs(owner, null, W + "/actions/{a}/approve", workspaceId, failing).andExpect(status().isOk());
         getAs(owner, W + "/actions/{a}", workspaceId, failing)
                 .andExpect(jsonPath("$.status").value("FAILED"))
                 .andExpect(jsonPath("$.reward").value(0.2));
 
-        String rejected = submit("PLAN_EXPERIMENT", Map.of());
+        String rejected = runAction();
         postAs(owner, null, W + "/actions/{a}/reject", workspaceId, rejected)
                 .andExpect(jsonPath("$.status").value("REJECTED"))
                 .andExpect(jsonPath("$.reward").value(0.0));
 
-        String redirected = submit("SETUP_ENV", Map.of("packages", List.of("scikit-learn")));
-        postAs(owner, Map.of("instructions", "Use numpy only", "payload", Map.of("packages", List.of("numpy"))),
+        String redirected = runAction();
+        postAs(owner, Map.of("instructions", "Less dropout", "payload", Map.of("params", Map.of("dropout", 0.2))),
                 W + "/actions/{a}/redirect", workspaceId, redirected)
                 .andExpect(jsonPath("$.status").value("WAITING_APPROVAL"))
                 .andExpect(jsonPath("$.redirected").value(true))
-                .andExpect(jsonPath("$.payload.instructions").value("Use numpy only"))
-                .andExpect(jsonPath("$.payload.packages[0]").value("numpy"));
+                .andExpect(jsonPath("$.decidedBy").value(owner.id().toString()))
+                .andExpect(jsonPath("$.payload.instructions").value("Less dropout"))
+                .andExpect(jsonPath("$.payload.params.dropout").value(0.2));
         postAs(owner, null, W + "/actions/{a}/approve", workspaceId, redirected).andExpect(status().isOk());
         getAs(owner, W + "/actions/{a}", workspaceId, redirected).andExpect(jsonPath("$.reward").value(0.6));
+        assertThat(runnerFake.requests.get(runnerFake.requests.size() - 1).params()).containsEntry("dropout", 0.2);
 
-        assertThat(taskScore("Runner", "RUN_EXPERIMENT")).isEqualTo(0.44);
-        assertThat(taskScore("Planner", "PLAN_EXPERIMENT")).isEqualTo(0.4);
-        assertThat(taskScore("EnvSetup", "SETUP_ENV")).isEqualTo(0.52);
+        // 0.5 -> failure 0.2 -> 0.44 -> rejected 0.0 -> 0.352 -> redirected success 0.6 -> 0.4016
+        assertThat(taskScore("Runner", "RUN_EXPERIMENT")).isCloseTo(0.4016, org.assertj.core.data.Offset.offset(1e-9));
+        // planning each of the three experiments went fine: 0.5 -> 0.6 -> 0.68 -> 0.744
+        assertThat(taskScore("Planner", "PLAN_EXPERIMENT")).isCloseTo(0.744, org.assertj.core.data.Offset.offset(1e-9));
     }
 
     @Test
     void pausedAgentKeepsWorkQueuedUntilResumed() throws Exception {
         String runner = agentId("Runner");
-        String actionId = submit("RUN_EXPERIMENT", Map.of());
+        String actionId = runAction();
         postAs(owner, null, W + "/agents/{a}/pause", workspaceId, runner)
                 .andExpect(jsonPath("$.state").value("PAUSED"));
 
@@ -174,7 +178,7 @@ class AgentEngineTest extends ApiTestBase {
     void viewersWatchButCannotAct() throws Exception {
         TestUser viewer = register();
         addMember(owner, workspaceId, viewer, "VIEWER");
-        String actionId = submit("RUN_EXPERIMENT", Map.of());
+        String actionId = runAction();
 
         getAs(viewer, W + "/agents", workspaceId).andExpect(status().isOk());
         getAs(viewer, W + "/actions", workspaceId).andExpect(status().isOk());
@@ -184,9 +188,9 @@ class AgentEngineTest extends ApiTestBase {
         getAs(register(), W + "/agents", workspaceId).andExpect(status().isForbidden());
     }
 
-    private String submit(String taskType, Map<String, Object> payload) throws Exception {
-        return read(postAs(owner, Map.of("taskType", taskType, "payload", payload), W + "/tasks", workspaceId)
-                .andExpect(status().isAccepted())).get("id").asText();
+    /** A new experiment whose first run waits for approval; returns that RUN_EXPERIMENT action. */
+    private String runAction() throws Exception {
+        return runActionId(plannedExperiment(owner, workspaceId, Map.of()));
     }
 
     private String agentId(String name) throws Exception {

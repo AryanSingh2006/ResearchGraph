@@ -4,7 +4,9 @@ import com.researchgraph.common.BaseEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import lombok.Getter;
@@ -41,4 +43,14 @@ public class Experiment extends BaseEntity {
     private Map<String, Object> reportedMetrics = new HashMap<>();
 
     private UUID createdBy;
+
+    /** Built-in script template the plan uses; null when the user gave their own script. */
+    @Column(length = 64)
+    private String template;
+
+    private String plan;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(nullable = false)
+    private List<String> packages = new ArrayList<>();
 }

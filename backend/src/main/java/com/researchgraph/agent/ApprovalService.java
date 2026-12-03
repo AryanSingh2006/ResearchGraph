@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
@@ -29,6 +30,7 @@ public class ApprovalService {
     private final AgentRegistry registry;
     private final AgentRunner runner;
     private final RewardService rewardService;
+    private final ApplicationEventPublisher events;
 
     @PreAuthorize("@workspaceAccess.canView(#workspaceId)")
     @Transactional(readOnly = true)
@@ -65,6 +67,7 @@ public class ApprovalService {
         action.setFinishedAt(Instant.now());
         decide(action, ActionStatus.REJECTED);
         rewardService.reward(action.getAgentId(), action.getTaskType(), Scoring.REJECTED);
+        events.publishEvent(new ActionRejectedEvent(action));
         return toResponse(action);
     }
 
@@ -80,6 +83,8 @@ public class ApprovalService {
         payload.put("instructions", request.instructions().trim());
         action.setPayload(payload);
         action.setRedirected(true);
+        action.setDecidedBy(CurrentUser.id());
+        action.setDecidedAt(Instant.now());
         actionRepository.saveAndFlush(action);
         registry.publishAction(action);
         return toResponse(action);

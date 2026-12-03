@@ -1,3 +1,13 @@
+--liquibase formatted sql
+
+--changeset researchgraph:001_extensions_users_workspaces
+--rollback DROP TABLE share_links;
+--rollback DROP TABLE workspace_members;
+--rollback DROP TABLE workspaces;
+--rollback DROP TABLE users;
+--rollback DROP EXTENSION pg_trgm;
+--rollback DROP EXTENSION vector;
+
 -- gen_random_uuid() is built into PostgreSQL 13+, so no pgcrypto needed
 CREATE EXTENSION IF NOT EXISTS vector;
 CREATE EXTENSION IF NOT EXISTS pg_trgm;

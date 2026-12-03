@@ -27,10 +27,10 @@ class MigrationTest extends PostgresTestBase {
     }
 
     @Test
-    void appliesEveryMigration() {
+    void appliesEveryChangeset() {
         Integer applied = jdbc.queryForObject(
-                "select count(*) from flyway_schema_history where success", Integer.class);
+                "select count(*) from databasechangelog where exectype = 'EXECUTED'", Integer.class);
 
-        assertThat(applied).isEqualTo(9);
+        assertThat(applied).isEqualTo(11);
     }
 }

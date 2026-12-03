@@ -33,6 +33,21 @@ services:
     volumes:
       - ollama:/root/.ollama
 
+  # Runs experiment scripts offline with time and memory limits.
+  # Published on 127.0.0.1 only: the backend runs on the host until phase 11.
+  runner:
+    build: ./runner
+    container_name: researchgraph-runner
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8000:8000"
+    mem_limit: 1g
+    cpus: 1.0
+    pids_limit: 128
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m,mode=1777
+
 volumes:
   pgdata:
   ollama:

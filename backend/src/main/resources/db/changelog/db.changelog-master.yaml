@@ -1,0 +1,36 @@
+# Liquibase runs these in order on startup. Never edit a file that has been applied:
+# add a new sql/0NN_<what>.sql file (with its --changeset and --rollback lines) and list it at the end.
+databaseChangeLog:
+  - include:
+      file: sql/001_extensions_users_workspaces.sql
+      relativeToChangelogFile: true
+  - include:
+      file: sql/002_map.sql
+      relativeToChangelogFile: true
+  - include:
+      file: sql/003_agents.sql
+      relativeToChangelogFile: true
+  - include:
+      file: sql/004_experiments_memory.sql
+      relativeToChangelogFile: true
+  - include:
+      file: sql/005_timeline.sql
+      relativeToChangelogFile: true
+  - include:
+      file: sql/006_search_indexes.sql
+      relativeToChangelogFile: true
+  - include:
+      file: sql/007_refresh_tokens.sql
+      relativeToChangelogFile: true
+  - include:
+      file: sql/008_agent_engine.sql
+      relativeToChangelogFile: true
+  - include:
+      file: sql/009_embedding_model.sql
+      relativeToChangelogFile: true
+  - include:
+      file: sql/010_unique_display_name.sql
+      relativeToChangelogFile: true
+  - include:
+      file: sql/011_experiment_engine.sql
+      relativeToChangelogFile: true
