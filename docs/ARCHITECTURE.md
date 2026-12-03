@@ -479,6 +479,7 @@ Errors always use one JSON body: `{ "timestamp", "status", "error", "message", "
 | POST | /workspaces/{wid}/share-links | Create a read-only share link |
 | DELETE | /workspaces/{wid}/share-links/{lid} | Revoke a share link |
 | GET | /shared/{token} | Public read-only view: workspace plus map (nodes without content, accepted links, topics) |
+| GET | /workspaces/{wid}/map | Whole map in one call for the web app: nodes (no content), topics, and all links except rejected ones |
 | GET | /workspaces/{wid}/nodes | List nodes (filter by type, tagId, topicId); no content field |
 | POST | /workspaces/{wid}/nodes | Add a node (page, paper, dataset, code, note, question, result) |
 | GET | /workspaces/{wid}/nodes/{nid} | Node with content, metadata, notes and tags |
@@ -737,6 +738,51 @@ ResearchGraph/
 | runner | ./runner | 8000 | Published on 127.0.0.1 only while the backend runs on the host; 1 GB, 1 CPU, read-only root |
 | ollama | ollama/ollama | 11434 | Volume `ollama` for downloaded models |
 
+### Frontend
+
+```text
+frontend/src/
+├── api/          axios client (token refresh, error body to ApiError), DTO types, TanStack Query hooks per area
+├── store/        Zustand: authStore (tokens, user), uiStore (view, selection, open panels)
+├── live/         STOMP connection and the code that writes live messages into the query cache
+├── pages/        login, register, workspace list, workspace page
+├── map/          React Flow canvas, topic view, list view, search, node drawer
+├── agents/       agent panel: live feed, approvals, agent cards, run-task form
+├── experiments/  experiment list and drawer, what-if bar, result charts, reproducibility card
+└── lib/          layout (overlap check, grid placement, topic boxes), formatting
+```
+
+- **Server state** lives in TanStack Query, one key per resource. **UI state** (current view, selected node,
+  open drawers) lives in Zustand. There is no second copy of server data.
+- **Tokens**: the access token is kept in memory only; the refresh token is kept in `localStorage` so a reload keeps
+  the user signed in. On a 401 the client refreshes once and retries; parallel requests share one refresh, because
+  the backend rotates the refresh token on every use.
+- **Live feed**: one STOMP connection per open workspace. `ACTION_UPDATED` and `AGENT_UPDATED` are written straight
+  into the cached lists; `MAP_EVENT` and `RUN_UPDATED` mark the map or experiment queries stale so they are fetched
+  again.
+- **Canvas**: nodes keep their saved positions. A topic is drawn as a background box around its nodes, so no
+  coordinate conversion is needed. Nodes that overlap (new nodes start at 0,0) are spread out in a grid per topic, and
+  the positions are saved after the first drag. Suggested links are dashed with Accept and Reject on the link.
+  Links attach to the side of a node that faces the other node, so they never loop behind it.
+- **Working on the canvas** (like a drawing tool): the select tool (V) draws a selection box, Ctrl / Cmd / Shift +
+  click adds or removes a node, Ctrl + A selects all; the hand tool (H), Space + drag or the middle mouse button
+  moves the board; the wheel scrolls and Ctrl + wheel or a pinch zooms. Dragging from a dot on a node draws a link.
+  Delete removes the selected nodes and links straight away (a link also has a delete button on its label).
+  Ctrl / Cmd + Z (or the undo button in the toolbar) takes back moves, topic and importance changes, new links and
+  deletes, newest first, up to 50 steps per page visit; Ctrl / Cmd + Shift + Z or Ctrl + Y does them again until a
+  new change is made. The history lives in the browser (`store/undoStore.ts`): a
+  deleted node is put back through the normal API with its content, tags, notes and accepted links, so it gets a new
+  id, its notes show the person who undid as author, and experiment or memory references to it stay cleared. Older
+  steps follow the new id. Topic frames act like frames: a node dropped
+  inside a frame joins that topic, a node dragged out of its frame leaves it, and dragging the topic name moves the
+  whole topic. The new position and topic go in one request per node. Clicking or dragging a node only selects it;
+  a double-click (a tap on a phone) opens the node drawer, so it never covers the board while nodes are arranged.
+  Several selected nodes open the selection panel (group into a topic, link two nodes, tag, importance, ask the agents, delete).
+- **Phone**: below 768 px wide the page switches to tabs at the bottom (Map, Agents, Experiments), the list view is
+  the default, and drawers open as full-screen sheets.
+- **Dev setup**: Vite on port 5173 forwards `/api` and `/ws` to the backend on 8080, so the backend needs no CORS
+  setup. In the compose setup nginx does the same.
+
 ---
 
 ## 9. Non-functional requirements
@@ -750,7 +796,7 @@ ResearchGraph/
 | postgres | about 300 MB | under 60 MB with a small workspace |
 | Docker / WSL VM on Windows (holds the containers above plus Linux file cache) | not estimated | 3.6-3.9 GB, does not shrink by itself |
 | runner (one run at a time, capped) | up to 1 GB | 34 MB idle; 125 MB peak on the two-moons sample (2000 epochs, 4.6 s), measured 3 Dec 2026 |
-| frontend (nginx) | under 50 MB | phase 8 |
+| frontend (nginx) | under 50 MB | measured with the nginx image (phase 11); the browser loads about 96 KB gzipped before the workspace page |
 
 **How it was measured** (30 Nov 2026): the laptop the team develops on (i5-11400H, 6 cores, 7.74 GB RAM, Windows 11,
 Docker Desktop with its default 3.7 GB VM), Ollama 0.40.19 in Docker on CPU only. Flow: import 6 real sources

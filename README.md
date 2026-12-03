@@ -112,11 +112,11 @@ Follow the numbers 1 to 6.
 
 ## How to run
 
-So far there is the database and the backend API: auth, workspaces and sharing, the research map
-(nodes, links, topics, tags, notes, search, bulk import), the agent engine (Controller, approvals, scoring,
-live feed) and the language-model agents (Reader, Librarian, Linker, Critic). Experiments and the frontend come next.
+So far there is the database, the backend API (auth, workspaces and sharing, the research map, the agent engine
+with approvals and live feed, the language-model agents, and the experiment loop with the runner) and the web app.
+Docker images for the backend and the web app come later; for now both run from source.
 
-Needs: Docker Desktop and JDK 21 (`JAVA_HOME` pointing at it).
+Needs: Docker Desktop, JDK 21 (`JAVA_HOME` pointing at it) and Node.js 20 or newer for the web app.
 Run every command from the repo root (the folder with `docker-compose.yml`).
 The backend reads `.env` from the folder it is started in, which is always the repo root.
 
@@ -188,10 +188,39 @@ The backend reads `.env` from the folder it is started in, which is always the r
    `GET /experiments/{experimentId}` then shows the reproducibility card, and `POST .../what-if` with
    `{"params": {"dropout": 0.0}}` runs it again without dropout. See samples/dropout-two-moons/README.md.
 
-4. Run the tests. They start their own throwaway Postgres in Docker, so Docker must be running:
+4. Start the web app on http://localhost:5173 (a second terminal, backend still running). The dev server
+   forwards `/api` and `/ws` to the backend on port 8080, so no extra setup is needed:
+
+   ```powershell
+   npm --prefix frontend install
+   ```
+
+   ```powershell
+   npm --prefix frontend run dev
+   ```
+
+   Register, create a workspace, then "More" -> "Load Dropout sample". Approve the run under Approvals, open the
+   experiment under Experiments to see the live log, the reproducibility card and the charts, and try the
+   "What if..." bar. On a phone-sized screen the app switches to a list view with tabs at the bottom.
+
+5. Run the tests. The backend tests start their own throwaway Postgres in Docker, so Docker must be running:
 
    ```powershell
    backend\mvnw -f backend\pom.xml test
+   ```
+
+   The web app tests, type check and lint:
+
+   ```powershell
+   npm --prefix frontend test
+   ```
+
+   ```powershell
+   npm --prefix frontend run typecheck
+   ```
+
+   ```powershell
+   npm --prefix frontend run lint
    ```
 
    The runner has its own tests; the limit tests need Linux, so run them in the container:

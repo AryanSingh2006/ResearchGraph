@@ -1,0 +1,103 @@
+import { useCallback, useRef, useState } from 'react';
+import { useLoadSample } from '../api/experiments';
+import { useCreateTopic } from '../api/map';
+import type { Workspace } from '../api/types';
+import { useUpdateSettings } from '../api/workspaces';
+import { FlaskIcon, MoreIcon, SettingsIcon, TopicIcon } from '../components/icons';
+import { Button, ErrorText, Field, IconButton, Input, MenuItem, MenuPanel, Modal, useDismiss } from '../components/ui';
+import { useUiStore } from '../store/uiStore';
+
+const TOPIC_COLOURS = ['#0D9488', '#2563EB', '#7C3AED', '#DB2777', '#EA580C', '#CA8A04', '#16A34A', '#64748B'];
+
+export default function WorkspaceMenu({ workspace }: { workspace: Workspace }) {
+  const [open, setOpen] = useState<'menu' | 'settings' | 'topic' | null>(null);
+  const sample = useLoadSample(workspace.id);
+  const canEdit = workspace.myRole !== 'VIEWER';
+  const isOwner = workspace.myRole === 'OWNER';
+  const ref = useRef<HTMLDivElement>(null);
+  const closeMenu = useCallback(() => setOpen((o) => (o === 'menu' ? null : o)), []);
+  useDismiss(ref, open === 'menu', closeMenu);
+
+  return (
+    <div ref={ref} className="relative">
+      <IconButton variant="secondary" size="sm" aria-label="More" title="More actions" aria-haspopup="menu" aria-expanded={open === 'menu'}
+        onClick={() => setOpen(open === 'menu' ? null : 'menu')}>
+        <MoreIcon size={16} />
+      </IconButton>
+      {open === 'menu' && (
+        <MenuPanel>
+          {canEdit && (
+            <MenuItem icon={<FlaskIcon size={15} />} onClick={() => {
+              setOpen(null);
+              sample.mutate(undefined, {
+                onSuccess: (r) => useUiStore.getState().openExperiment(r.experiment.id),
+              });
+            }}>Load Dropout sample</MenuItem>
+          )}
+          {canEdit && <MenuItem icon={<TopicIcon size={15} />} onClick={() => setOpen('topic')}>New topic</MenuItem>}
+          {isOwner && <MenuItem icon={<SettingsIcon size={15} />} onClick={() => setOpen('settings')}>Workspace settings</MenuItem>}
+          {!canEdit && <p className="px-2.5 py-2 text-[13px] text-fg-subtle">You can view this workspace but not change it.</p>}
+        </MenuPanel>
+      )}
+      {sample.error && <div className="absolute right-0 top-full z-40 mt-1.5 w-72"><ErrorText error={sample.error} /></div>}
+      {open === 'settings' && <SettingsDialog workspace={workspace} onClose={() => setOpen(null)} />}
+      {open === 'topic' && <TopicDialog wid={workspace.id} onClose={() => setOpen(null)} />}
+    </div>
+  );
+}
+
+function SettingsDialog({ workspace, onClose }: { workspace: Workspace; onClose: () => void }) {
+  const update = useUpdateSettings(workspace.id);
+  const autoApply = workspace.settings?.autoApplyKnownFixes === true;
+  return (
+    <Modal title="Workspace settings" description={workspace.name} onClose={onClose}
+      footer={<Button variant="secondary" onClick={onClose}>Done</Button>}>
+      <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-border p-3.5 transition-colors hover:bg-surface-2">
+        <input type="checkbox" className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--rg-accent)]" checked={autoApply} disabled={update.isPending}
+          onChange={(e) => update.mutate({ ...workspace.settings, autoApplyKnownFixes: e.target.checked })} />
+        <span className="text-sm">
+          <span className="font-medium text-fg">Apply known fixes without asking</span>
+          <span className="mt-0.5 block text-[13px] text-fg-subtle">
+            When a run fails with an error the Fix Library has already fixed, the Debugger applies that fix and retries
+            without waiting for approval. New fixes still wait.
+          </span>
+        </span>
+      </label>
+      <div className="mt-3"><ErrorText error={update.error} /></div>
+    </Modal>
+  );
+}
+
+function TopicDialog({ wid, onClose }: { wid: string; onClose: () => void }) {
+  const create = useCreateTopic(wid);
+  const [name, setName] = useState('');
+  const [color, setColor] = useState('#0D9488');
+  return (
+    <Modal title="New topic" description="Group related nodes on the map." onClose={onClose}>
+      <form className="space-y-4" onSubmit={(e) => {
+        e.preventDefault();
+        create.mutate({ name: name.trim(), color: color.toUpperCase() }, { onSuccess: onClose });
+      }}>
+        <Field label="Name"><Input required maxLength={200} value={name} autoFocus onChange={(e) => setName(e.target.value)} /></Field>
+        <div>
+          <span className="mb-1.5 block text-[13px] font-medium text-fg">Colour</span>
+          <div className="flex flex-wrap items-center gap-2">
+            {TOPIC_COLOURS.map((c) => (
+              <button key={c} type="button" aria-label={`Colour ${c}`} aria-pressed={color.toUpperCase() === c}
+                onClick={() => setColor(c)}
+                className={`h-7 w-7 rounded-full ring-offset-2 ring-offset-elevated transition-transform hover:scale-110 ${color.toUpperCase() === c ? 'ring-2 ring-fg' : ''}`}
+                style={{ background: c }} />
+            ))}
+            <input type="color" aria-label="Custom colour" value={color} onChange={(e) => setColor(e.target.value)}
+              className="h-7 w-9 cursor-pointer rounded border border-border bg-surface" />
+          </div>
+        </div>
+        <ErrorText error={create.error} />
+        <div className="flex justify-end gap-2 pt-1">
+          <Button variant="secondary" onClick={onClose}>Cancel</Button>
+          <Button type="submit" disabled={!name.trim()} loading={create.isPending}>Create</Button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
