@@ -5,6 +5,11 @@
 backend/target/
 frontend/node_modules/
 frontend/dist/
+frontend/coverage/
+frontend/playwright-report/
+frontend/test-results/
+.coverage
+htmlcov/
 runner/.venv/
 __pycache__/
 
@@ -13,3 +18,5 @@ __pycache__/
 .vscode/
 *.iml
 .DS_Store
+
+*.tsbuildinfo

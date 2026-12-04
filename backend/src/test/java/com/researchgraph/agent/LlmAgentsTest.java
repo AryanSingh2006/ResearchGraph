@@ -101,9 +101,70 @@ class LlmAgentsTest extends ApiTestBase {
         JsonNode action = runTask(Map.of("taskType", "SUMMARISE", "nodeIds", List.of(node)));
 
         assertThat(action.at("/result/summarised/0/chunks").asInt()).isGreaterThan(1);
-        assertThat(llm.prompts).anySatisfy(prompt -> assertThat(prompt).startsWith("This is part 1 of"));
+        assertThat(action.at("/result/summarised/0/fromAbstract").asBoolean()).isFalse();
+        assertThat(llm.prompts).anySatisfy(prompt -> assertThat(prompt).startsWith("Text 1 of"));
         getAs(owner, W + "/nodes/{n}", workspaceId, node)
                 .andExpect(jsonPath("$.summary").value("Combined summary of the notes."));
+    }
+
+    @Test
+    void anAbstractIsSummarisedInOneCallWithoutTheRest() throws Exception {
+        String abstractText = "Graph neural networks are models that learn functions over graphs. They have been used "
+                + "to discover new antibiotics, find drug-repurposing candidates and model physical systems.";
+        UUID node = createNode(owner, workspaceId, Map.of("type", "PAPER", "title", "GNN primer",
+                "content", "TL;DR\nA primer on GNNs.\n\nAbstract\n" + abstractText + "\n\nIntroduction\n"
+                        + "Graphs are everywhere. ".repeat(600) + "\n\nReferences\n1. Xu, K. How powerful are GNNs?"));
+
+        JsonNode action = runTask(Map.of("taskType", "SUMMARISE", "nodeIds", List.of(node)));
+
+        assertThat(action.at("/result/summarised/0/fromAbstract").asBoolean()).isTrue();
+        assertThat(llm.prompts).singleElement().asString()
+                .contains("Abstract:", abstractText)
+                .doesNotContain("Graphs are everywhere", "How powerful");
+        getAs(owner, W + "/nodes/{n}", workspaceId, node).andExpect(jsonPath("$.summary").value("Summary of GNN primer."));
+    }
+
+    @Test
+    void theReferenceListIsNotSummarised() throws Exception {
+        UUID node = createNode(owner, workspaceId, Map.of("type", "PAPER", "title", "Long paper",
+                "content", "Dropout drops units at random during training. ".repeat(400)
+                        + "\n\nReferences\n" + "1. Xu, K. Subgraph isomorphism counting. 2019.\n".repeat(200)));
+
+        runTask(Map.of("taskType", "SUMMARISE", "nodeIds", List.of(node)));
+
+        assertThat(llm.prompts).isNotEmpty().noneSatisfy(prompt -> assertThat(prompt).contains("isomorphism"));
+    }
+
+    @Test
+    void anAbstractFromThePageMarkupIsUsedAndKept() throws Exception {
+        String abstractText = "Dropout prevents co-adaptation of hidden units by dropping them at random during "
+                + "training, which reduces overfitting on vision, speech and text benchmarks.";
+        site.createContext("/paper", exchange -> {
+            byte[] body = ("<html><head><title>Dropout paper</title><meta name=\"citation_abstract\" content=\""
+                    + abstractText + "\"></head><body><article><p>Body text about dropout.</p>"
+                    + "<section id=\"references\"><h2>References</h2><p>Hinton, G. Old paper.</p></section>"
+                    + "</article></body></html>").getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().add("Content-Type", "text/html");
+            exchange.sendResponseHeaders(200, body.length);
+            try (OutputStream out = exchange.getResponseBody()) {
+                out.write(body);
+            }
+        });
+        UUID node = createNode(owner, workspaceId, Map.of("type", "PAPER", "title", "Dropout",
+                "url", "http://127.0.0.1:" + site.getAddress().getPort() + "/paper"));
+
+        JsonNode action = runTask(Map.of("taskType", "SUMMARISE", "nodeIds", List.of(node)));
+
+        assertThat(action.at("/result/summarised/0/fromAbstract").asBoolean()).isTrue();
+        assertThat(llm.prompts).singleElement().asString().contains(abstractText);
+        getAs(owner, W + "/nodes/{n}", workspaceId, node)
+                .andExpect(jsonPath("$.metadata.abstract").value(abstractText))
+                .andExpect(jsonPath("$.content").value("Body text about dropout."));
+
+        // summarising again uses the kept abstract, not the stored body
+        llm.prompts.clear();
+        runTask(Map.of("taskType", "SUMMARISE", "nodeIds", List.of(node), "payload", Map.of("overwrite", true)));
+        assertThat(llm.prompts).singleElement().asString().contains(abstractText);
     }
 
     @Test

@@ -74,6 +74,41 @@ class AgentEngineTest extends ApiTestBase {
     }
 
     @Test
+    void aNodeIsNotSummarisedTwiceAtTheSameTime() throws Exception {
+        UUID node = createNode(owner, workspaceId, Map.of("type", "PAPER", "title", "Dropout", "content", "Dropout text."));
+        UUID other = createNode(owner, workspaceId, Map.of("type", "PAPER", "title", "Batch norm", "content", "BN text."));
+        String first = read(postAs(owner, Map.of("taskType", "SUMMARISE", "nodeIds", List.of(node)), W + "/tasks",
+                workspaceId)).get("id").asText();
+        // jobs finish inline in tests, so put the first one back to "still running"
+        jdbc.update("update agent_actions set status = 'RUNNING' where id = ?", UUID.fromString(first));
+
+        postAs(owner, Map.of("taskType", "SUMMARISE", "nodeIds", List.of(other, node)), W + "/tasks", workspaceId)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value("Already summarising \"Dropout\". Wait until that task finishes."));
+        postAs(owner, Map.of("taskType", "SUMMARISE", "nodeIds", List.of(other)), W + "/tasks", workspaceId)
+                .andExpect(status().isAccepted());
+        postAs(owner, Map.of("taskType", "SUGGEST_LINKS", "nodeIds", List.of(node)), W + "/tasks", workspaceId)
+                .andExpect(status().isAccepted());
+
+        jdbc.update("update agent_actions set status = 'DONE' where id = ?", UUID.fromString(first));
+        postAs(owner, Map.of("taskType", "SUMMARISE", "nodeIds", List.of(node)), W + "/tasks", workspaceId)
+                .andExpect(status().isAccepted());
+    }
+
+    @Test
+    void aWholeMapTaskBlocksTheSameTaskOnAnyNode() throws Exception {
+        UUID node = createNode(owner, workspaceId, "Dropout");
+        String whole = read(postAs(owner, Map.of("taskType", "CLUSTER"), W + "/tasks", workspaceId)).get("id").asText();
+        jdbc.update("update agent_actions set status = 'QUEUED' where id = ?", UUID.fromString(whole));
+
+        postAs(owner, Map.of("taskType", "CLUSTER", "nodeIds", List.of(node)), W + "/tasks", workspaceId)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value("Already grouping the whole map. Wait until that task finishes."));
+        postAs(owner, Map.of("taskType", "CLUSTER"), W + "/tasks", workspaceId)
+                .andExpect(status().isConflict());
+    }
+
+    @Test
     void riskyTaskWaitsForApprovalThenRuns() throws Exception {
         String actionId = runAction();
         getAs(owner, W + "/actions/{a}", workspaceId, actionId)

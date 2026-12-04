@@ -89,6 +89,46 @@ class SafeFetcherTest {
     }
 
     @Test
+    void keepsParagraphsApartAndDropsReferenceLists() {
+        org.jsoup.nodes.Document page = org.jsoup.Jsoup.parse("""
+                <html><head>
+                <meta name="description" content="Short teaser.">
+                <meta name="citation_abstract" content="The abstract   of the paper.">
+                </head><body><article><h1>Title</h1><p>First <em>paragraph</em> here.</p><ul><li>One</li><li>Two</li></ul>
+                <p>Line<br>break</p><section id="Abs1-content">Abstract block text that is longer than the meta tag.</section>
+                </article></body></html>""");
+
+        assertThat(SafeFetcher.blockText(page.body())).isEqualTo("""
+                Title
+
+                First paragraph here.
+
+                One
+
+                Two
+
+                Line
+                break
+
+                Abstract block text that is longer than the meta tag.""");
+        // citation_abstract wins over the description tags, the longer abstract block wins over both
+        assertThat(SafeFetcher.abstractOf(page)).isEqualTo("Abstract block text that is longer than the meta tag.");
+    }
+
+    @Test
+    void referenceSectionsAreLeftOutOfThePageText() throws Exception {
+        server.createContext("/with-refs", exchange -> respond(exchange, 200, "text/html", """
+                <html><body><article><p>Main text.</p><section role="doc-bibliography"><h2>References</h2>
+                <p>Xu, K. How powerful are graph neural networks?</p></section></article></body></html>"""
+                .getBytes(StandardCharsets.UTF_8)));
+
+        Fetched page = fetcher(true, 10_000_000).fetch(base + "/with-refs");
+
+        assertThat(page.text()).isEqualTo("Main text.");
+        assertThat(page.abstractText()).isNull();
+    }
+
+    @Test
     void followsRedirectsButChecksEachOne() throws Exception {
         assertThat(fetcher(true, 10_000_000).fetch(base + "/redirect").text()).contains("Dropout drops units");
         assertThatThrownBy(() -> fetcher(true, 10_000_000).fetch(base + "/to-file"))

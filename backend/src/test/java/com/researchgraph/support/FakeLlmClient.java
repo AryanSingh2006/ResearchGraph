@@ -48,7 +48,7 @@ public class FakeLlmClient implements LlmClient {
         if (prompt.contains("Combine them")) {
             return "Combined summary of the notes.";
         }
-        if (prompt.startsWith("This is part")) {
+        if (prompt.matches("(?s)^Text \\d+ of \\d+ from .*")) {
             return "Notes on one part.";
         }
         String title = prompt.lines().filter(line -> line.startsWith("Title: ")).findFirst().orElse("Title: ?");

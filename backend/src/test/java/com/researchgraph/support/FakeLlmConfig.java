@@ -4,7 +4,7 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 
-/** Replaces the real LLM client and the runner in tests, so no Ollama, Gemini or Python is needed. */
+/** Replaces the real LLM client, the runner and Telegram in tests, so no Ollama, Gemini, Python or network is needed. */
 @TestConfiguration
 public class FakeLlmConfig {
 
@@ -18,5 +18,10 @@ public class FakeLlmConfig {
     @Primary
     FakeRunnerClient fakeRunnerClient() {
         return new FakeRunnerClient();
+    }
+
+    @Bean
+    FakeTelegramApi fakeTelegramApi() {
+        return new FakeTelegramApi();
     }
 }

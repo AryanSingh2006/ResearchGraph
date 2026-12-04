@@ -14,7 +14,13 @@ public final class Prompts {
 
     public static final String SUMMARY_SYSTEM = "You summarise research material for a researcher. " + DATA_RULE
             + "Write plain sentences, no lists, no headings, no preamble. Never invent facts or numbers "
-            + "that are not in the text.";
+            + "that are not in the text, and never mention parts, sections, notes or this text itself.";
+
+    // what every summary should say; a review has no "main result", so it must not be pushed to invent one
+    private static final String SUMMARY_TASK = "Write a 3 to 5 sentence summary. First say what kind of work it is "
+            + "(for example a study, a review, a primer, a dataset or a tool) and what it is about. Then give its main "
+            + "findings or contributions, keeping the concrete examples it names. If it is a review or a primer, say "
+            + "what it covers and what it emphasises instead of a result.";
 
     public static final String TOPIC_SYSTEM = "You name groups of research sources. " + DATA_RULE
             + "Answer with the name only: 2 to 4 words, no quotes, no full stop.";
@@ -37,19 +43,28 @@ public final class Prompts {
     }
 
     public static String summary(String title, String text) {
-        return "Title: " + title + "\n<document>\n" + text + "\n</document>\n"
-                + "Write a 4 to 6 sentence summary: what it is about, the method, and the main result.";
+        return "Title: " + title + "\n<document>\n" + text + "\n</document>\n" + SUMMARY_TASK;
+    }
+
+    /** The abstract already says what the authors think matters, so it is all a small model needs. */
+    public static String abstractSummary(String title, String abstractText) {
+        return "Title: " + title + "\nAbstract:\n<document>\n" + abstractText + "\n</document>\n" + SUMMARY_TASK;
     }
 
     public static String chunkNotes(String title, int part, int parts, String text) {
-        return "This is part " + part + " of " + parts + " of \"" + title + "\".\n<document>\n" + text
-                + "\n</document>\nWrite 2 or 3 sentences with the key points of this part.";
+        return "Text " + part + " of " + parts + " from \"" + title + "\":\n<document>\n" + text
+                + "\n</document>\nWrite 2 or 3 sentences with the facts this text states. State them directly; "
+                + "do not start with \"This part\" or \"This section\".";
     }
 
     public static String combine(String title, List<String> notes) {
-        return "Notes on the parts of \"" + title + "\":\n<document>\n" + String.join("\n", notes)
-                + "\n</document>\nCombine them into one 4 to 6 sentence summary: what it is about, the method, "
-                + "and the main result.";
+        StringBuilder numbered = new StringBuilder();
+        for (int i = 0; i < notes.size(); i++) {
+            numbered.append(i + 1).append(". ").append(notes.get(i)).append('\n');
+        }
+        return "Title: " + title + "\nNotes in reading order. The first note comes from the opening, where the "
+                + "work says what it is and what it does, so it matters most.\n<document>\n" + numbered
+                + "</document>\nCombine them into one summary. " + SUMMARY_TASK;
     }
 
     public static String topicName(List<String> titles) {

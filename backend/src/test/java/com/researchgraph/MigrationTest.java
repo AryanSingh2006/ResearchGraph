@@ -16,7 +16,7 @@ class MigrationTest extends PostgresTestBase {
         assertThat(tables).contains(
                 "users", "workspaces", "workspace_members", "share_links", "topics", "nodes", "edges",
                 "tags", "node_tags", "notes", "agents", "agent_actions", "experiments", "experiment_runs",
-                "fixes", "memory_entries", "map_events", "refresh_tokens", "agent_task_scores");
+                "fixes", "memory_entries", "map_events", "refresh_tokens", "agent_task_scores", "telegram_links");
     }
 
     @Test
@@ -31,6 +31,6 @@ class MigrationTest extends PostgresTestBase {
         Integer applied = jdbc.queryForObject(
                 "select count(*) from databasechangelog where exectype = 'EXECUTED'", Integer.class);
 
-        assertThat(applied).isEqualTo(11);
+        assertThat(applied).isEqualTo(12);
     }
 }

@@ -12,12 +12,16 @@ import java.net.http.HttpResponse;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
+import java.util.stream.Collectors;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.text.PDFTextStripper;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
+import org.jsoup.nodes.TextNode;
+import org.jsoup.select.NodeTraversor;
+import org.jsoup.select.NodeVisitor;
 import org.springframework.stereotype.Component;
 
 /**
@@ -33,8 +37,27 @@ public class SafeFetcher {
 
     static final int MAX_REDIRECTS = 3;
 
-    public record Fetched(String url, String title, String text, String contentType) {
+    /** abstractText is the abstract the page marks as such (meta tag or abstract block), or null. */
+    public record Fetched(String url, String title, String text, String contentType, String abstractText) {
+
+        public Fetched(String url, String title, String text, String contentType) {
+            this(url, title, text, contentType, null);
+        }
     }
+
+    // reference lists, figure lists and "related articles" blocks that publishers mark up; noise for a summary
+    private static final String NOISE = "script, style, noscript, nav, header, footer, aside, form, "
+            + "[role=doc-bibliography], #references, #Bib1, #bibliography, .references, .ref-list, .reference-list, "
+            + ".c-article-references, .bibliography, section[data-title=References], .c-article-recommendations, "
+            + ".related-articles";
+
+    // publishers put the abstract in one of these meta tags; the first one that is present wins
+    private static final String[] ABSTRACT_META = {
+        "meta[name=citation_abstract]", "meta[name=dc.description]", "meta[name=DC.description]",
+        "meta[name=description]", "meta[property=og:description]"};
+
+    private static final String ABSTRACT_BLOCK = "#Abs1-content, section[aria-labelledby=Abs1], blockquote.abstract, "
+            + "section.abstract, div.abstract, #abstract, [role=doc-abstract], .c-article-section__content--abstract";
 
     public static class FetchException extends Exception {
         public FetchException(String message) {
@@ -134,7 +157,8 @@ public class SafeFetcher {
         String text = new String(body, charset(contentType));
         if (contentType.contains("html") || contentType.isEmpty() || text.stripLeading().startsWith("<")) {
             Document page = Jsoup.parse(text, url);
-            page.select("script, style, noscript, nav, header, footer, aside, form").remove();
+            String abstractText = abstractOf(page);
+            page.select(NOISE).remove();
             Element main = page.selectFirst("article");
             if (main == null) {
                 main = page.selectFirst("main");
@@ -143,12 +167,64 @@ public class SafeFetcher {
                 main = page.body();
             }
             return new Fetched(url, page.title().isBlank() ? null : page.title().strip(),
-                    main == null ? "" : main.text().strip(), "text/html");
+                    main == null ? "" : blockText(main), "text/html", abstractText);
         }
         if (contentType.startsWith("text/")) {
             return new Fetched(url, null, text.strip(), contentType);
         }
         throw new FetchException("Cannot read content of type " + contentType);
+    }
+
+    /** The longest abstract the page offers: a meta tag or an element marked as the abstract. */
+    static String abstractOf(Document page) {
+        String best = null;
+        for (String selector : ABSTRACT_META) {
+            Element meta = page.selectFirst(selector);
+            if (meta != null && !meta.attr("content").isBlank()) {
+                best = longer(best, meta.attr("content"));
+                if (selector.contains("citation_abstract")) {
+                    break;
+                }
+            }
+        }
+        Element block = page.selectFirst(ABSTRACT_BLOCK);
+        if (block != null) {
+            best = longer(best, block.text());
+        }
+        // og and description tags are often one-line teasers; the Reader decides whether it is long enough
+        return best == null ? null : best.replaceAll("\\s+", " ").strip();
+    }
+
+    private static String longer(String a, String b) {
+        return a == null || b.strip().length() > a.length() ? b.strip() : a;
+    }
+
+    /** Text with one line per paragraph, heading or list item, so later steps can still find the headings. */
+    static String blockText(Element root) {
+        StringBuilder out = new StringBuilder();
+        NodeTraversor.traverse(new NodeVisitor() {
+            @Override
+            public void head(org.jsoup.nodes.Node node, int depth) {
+                if (node instanceof TextNode textNode) {
+                    out.append(textNode.text());
+                } else if (node instanceof Element element && (element.isBlock() || element.normalName().equals("br"))) {
+                    out.append('\n');
+                }
+            }
+
+            @Override
+            public void tail(org.jsoup.nodes.Node node, int depth) {
+                // jsoup counts <br> as a block too; it is one line break, which head() already added
+                if (node instanceof Element element && element.isBlock() && !element.normalName().equals("br")) {
+                    out.append('\n');
+                }
+            }
+        }, root);
+        String text = out.toString().lines()
+                .map(line -> line.replaceAll("[ \\t\\u00a0]+", " ").strip())
+                .collect(Collectors.joining("\n"));
+        // one empty line at most between blocks
+        return text.replaceAll("\\n{3,}", "\n\n").strip();
     }
 
     private byte[] readCapped(InputStream in) throws FetchException {

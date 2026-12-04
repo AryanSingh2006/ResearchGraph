@@ -188,7 +188,7 @@ com.researchgraph
 | memory | fixes, memory_entries | graph |
 | export | no tables | graph, experiment |
 | timeline | map_events | graph |
-| notify | no tables | Telegram Bot API, agent |
+| notify | telegram_links | Telegram Bot API, agent (action events, approvals), workspace |
 
 Rule: modules call each other through service classes only, never through another module's repository.
 
@@ -260,6 +260,11 @@ The Controller (`agent/ControllerAgent.java`) is a backend service, not an LLM. 
 | `FIX_ERROR` (needs `runId`) | Debugger | Yes, except a known fix when the workspace has `autoApplyKnownFixes` |
 | `COMPARE_RESULTS` (needs `experimentId`, or `reported` + `obtained` in the payload) | Critic | No |
 
+The four map tasks (`SUMMARISE`, `FIND_SOURCES`, `CLUSTER`, `SUGGEST_LINKS`) run one at a time per node: while
+one is queued or running, the same task type for any of its nodes gets 409 (no nodeIds means the whole map, which
+overlaps everything). A per-workspace advisory lock makes two requests sent at the same moment queue up for this
+check. The node drawer disables its Summarise button while that node is being summarised.
+
 Every agent is a database row (who, scores, state) plus a worker bean per role and strategy (how the job is done,
 interface `AgentWorker`). The Reader, Librarian, embedding Linker and Critic use the language model (section 4.8),
 the keyword Linker uses plain keyword / citation matching on purpose, and since phase 7 Planner, EnvSetup, Runner
@@ -299,7 +304,9 @@ Section 5 shows the full diagram.
 - Retries and what-if runs that only change parameters inside the template's schema are queued without a new
   approval. Their payload stores `approvedVia` (the approved action), so every run traces back to a person.
 - Rejecting a waiting run cancels its queued run row.
-- The queue is shown in the Approvals panel and sent to Telegram (`/approve 42`, `/reject 42`).
+- The queue is shown in the Approvals panel and sent to the linked Telegram chats of owners and editors, with
+  Approve and Reject buttons. `/approve 1a2b3c4d` and `/reject 1a2b3c4d` take the first characters of the id.
+  The bot acts as the linked user, so the same role checks apply (a viewer is refused).
 - You can approve, reject, or redirect (add instructions and change the payload; it stays in the queue and is
   marked `redirected`).
 - Approved actions run. Rejected actions are closed with reward 0.0. Approving or rejecting anything that is not
@@ -373,7 +380,7 @@ implementation:
 
   | Agent | What it does with the model |
   |---|---|
-  | Reader | If the node has no text, it reads the link first (web page or PDF). Long text is cut into chunks of about 6000 characters (at most 6: title, abstract, first sections); each chunk gets 2-3 sentences of notes, and the notes are merged into a 4-6 sentence summary. An existing summary is kept unless the task says `"overwrite": true`. |
+  | Reader | If the node has no text, it reads the link first (web page or PDF). Page text keeps one line per paragraph, and reference lists that publishers mark up are dropped. When there is an abstract (the page's `citation_abstract` or description meta tag or abstract block, kept in the node's `metadata.abstract`, or an "Abstract" heading in the text), only the abstract is summarised, in one call. Otherwise the references and acknowledgements are cut off and long text is split into chunks of about 6000 characters (at most 6); each chunk gets 2-3 sentences of notes, and the notes are merged with the first one weighted most. The summary is 3-5 sentences: what kind of work it is (study, review, primer, dataset, tool), what it is about, and its findings, or for a review what it covers. An existing summary is kept unless the task says `"overwrite": true`. |
   | Librarian | Embeds nodes without a current embedding, groups them by average-linkage clustering on cosine similarity (`cluster-similarity`), and names each group of 2+ with the model (2-4 words). Nodes you put in a topic yourself are left alone unless `"reassign": true`. |
   | Embedding Linker | Pairs with embedding similarity of at least `link-similarity`, plus one sentence from the model explaining each link (`llm-link-reasons`). |
   | Keyword Linker | No model at all, so the scores compare an LLM strategy with a plain one. |
@@ -529,9 +536,11 @@ Errors always use one JSON body: `{ "timestamp", "status", "error", "message", "
 | GET | /fixes?errorClass= | Fix Library (shared across users) |
 | GET | /fixes/{fid} | One fix with where it was used in my workspaces |
 | GET | /workspaces/{wid}/memory?outcome=&limit= | Memory entries (successes, failures, fixes) |
-| GET | /workspaces/{wid}/timeline | (later) Map events for replay (from, to) |
-| GET | /workspaces/{wid}/export?format= | (later) Export links, notes and relationships (md, pdf or json) |
-| POST | /notify/telegram/link | (later) Link a Telegram chat to my account with a one-time code |
+| GET | /workspaces/{wid}/timeline?afterId=&limit=&from=&to= | Map events in order for replay, with actor names; pages of up to 2000 (`nextAfterId`) |
+| GET | /workspaces/{wid}/export?format=md\|pdf\|json | Download the workspace (viewers allowed). md and pdf: topics, nodes with notes and links, relationships, experiments. json: everything, node content included |
+| GET | /notify/telegram | Is the bot set up on this server, its username, is my chat linked |
+| POST | /notify/telegram/link | One-time code and `t.me/<bot>?start=<code>` link (10 minutes) that links a chat to my account |
+| DELETE | /notify/telegram | Unlink my Telegram chat |
 
 Map ids are always checked against the workspace in the path: an id from another workspace gets 404, like a missing one.
 
@@ -812,6 +821,7 @@ plus 1 question, then SUMMARISE all, CLUSTER, and both Linkers. Memory sampled e
 | per summary: short page, 1 chunk | 8.5 s and 14.4 s |
 | per summary: Wikipedia article, 2-5 chunks | 40-90 s |
 | per summary: 30-page PDF, 6 chunks (the cap) | 119 s |
+| per summary: paper with an abstract, 1 call | 39-57 s |
 | one model call once warm | 12-17 s |
 | CLUSTER (embed 7 nodes, cluster, name) | 10 s |
 | Linker with embeddings + 5 LLM reasons | 16 s |
@@ -854,10 +864,27 @@ No GPU-only packages. Agent work runs on virtual threads, so waiting on the LLM 
 
 | Level | Tools | What |
 |---|---|---|
-| Unit | JUnit 5, Mockito | Services, Controller choice, reward maths, error classifier |
+| Unit | JUnit 5, Mockito | Services, Controller choice, reward maths, error classifier, Telegram client and poller, live feed auth |
 | Repository | Testcontainers (pgvector image) | Migrations, queries, vector and text search |
-| Web | MockMvc, Spring Security test | Every endpoint, auth and role checks, error body |
+| Web | MockMvc, Spring Security test | Every endpoint, auth and role checks, error body. `PermissionMatrixTest` calls every workspace endpoint as a viewer (reads allowed, writes 403) and as a non-member (all 403) |
 | LLM | Fake `LlmClient` | Agent logic without a real model |
-| Runner | pytest | Timeouts, limits, allowlist |
-| Frontend | Vitest, React Testing Library | Stores, hooks, key components |
-| End to end | Playwright | The full example journey from paper to export |
+| Runner | pytest | Timeouts, limits, allowlist, metrics and environment helpers |
+| Frontend | Vitest, React Testing Library, MSW | Stores, hooks, key components |
+| End to end | Playwright (Chrome) | The full example journey from paper to share link, against the real backend and runner |
+
+The end-to-end test runs the backend with `LLM_PROVIDER=canned` (`CannedLlmClient`): fixed answers per prompt
+type and hashed word vectors, so no model is needed and the text on screen is known. The similarity cut-offs are
+lowered for it (`RESEARCHGRAPH_WORKERS_CLUSTERSIMILARITY` / `LINKSIMILARITY` = 0.3) because the real ones are
+tuned for nomic-embed-text. The same setting can show the app on a machine without Ollama.
+
+Coverage is measured on every build: JaCoCo for the backend (`mvnw verify` fails below the floor in `pom.xml`),
+`@vitest/coverage-v8` for the web app and `pytest-cov` for the runner. GitHub Actions runs all four test suites on
+every push and pull request; the end-to-end test runs locally.
+
+Measured coverage (4 Dec 2026):
+
+| Part | Lines | Branches |
+|---|---|---|
+| Backend | 92.8% (floor 90%) | 76.7% (floor 73%) |
+| Web app | 81.0% (floor 78%) | 68.4% (floor 65%) |
+| Runner | 87% | - |

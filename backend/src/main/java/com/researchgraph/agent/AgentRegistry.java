@@ -9,6 +9,7 @@ import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -41,16 +42,18 @@ public class AgentRegistry {
     private final AgentActionRepository actionRepository;
     private final JdbcTemplate jdbc;
     private final LiveFeed liveFeed;
+    private final ApplicationEventPublisher events;
     private final Map<String, AgentWorker> workers;
 
     public AgentRegistry(AgentRepository agentRepository, AgentTaskScoreRepository scoreRepository,
                          AgentActionRepository actionRepository, JdbcTemplate jdbc, LiveFeed liveFeed,
-                         List<AgentWorker> workers) {
+                         ApplicationEventPublisher events, List<AgentWorker> workers) {
         this.agentRepository = agentRepository;
         this.scoreRepository = scoreRepository;
         this.actionRepository = actionRepository;
         this.jdbc = jdbc;
         this.liveFeed = liveFeed;
+        this.events = events;
         this.workers = workers.stream().collect(Collectors.toMap(w -> key(w.role(), w.strategy()), Function.identity()));
         for (Member member : TEAM) {
             if (!this.workers.containsKey(key(member.role(), member.strategy()))) {
@@ -117,6 +120,8 @@ public class AgentRegistry {
         String agentName = agentRepository.findById(action.getAgentId()).map(Agent::getName).orElse(null);
         liveFeed.publish(action.getWorkspaceId(), LiveFeed.ACTIONS, "ACTION_UPDATED",
                 AgentDtos.ActionResponse.from(action, agentName));
+        events.publishEvent(new ActionChangedEvent(action.getId(), action.getWorkspaceId(), action.getStatus(),
+                action.getTaskType(), action.getSummary(), agentName));
     }
 
     public AgentResponse toResponse(Agent agent) {

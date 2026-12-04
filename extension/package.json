@@ -1,0 +1,9 @@
+{
+  "name": "researchgraph-extension",
+  "private": true,
+  "type": "module",
+  "description": "Chrome extension that sends open tabs to a ResearchGraph workspace",
+  "scripts": {
+    "test": "node --test ."
+  }
+}

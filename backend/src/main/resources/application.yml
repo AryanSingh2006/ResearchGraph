@@ -70,6 +70,11 @@ researchgraph:
     explore-rate: 0.1
     simulated-delay: 0s
     run-inline: false
+  telegram:
+    # from BotFather; empty means no bot
+    bot-token: ${TELEGRAM_BOT_TOKEN:}
+    poll-timeout: 25s
+    link-code-ttl: 10m
   jwt:
     secret: ${JWT_SECRET:}
     access-ttl: 15m

@@ -30,7 +30,7 @@ class ChangelogRollbackTest {
 
     private static final String CHANGELOG = "db/changelog/db.changelog-master.yaml";
     private static final String DATABASE = "rollback_check";
-    private static final int CHANGESETS = 11;
+    private static final int CHANGESETS = 12;
     private static final PostgreSQLContainer<?> POSTGRES = SharedPostgres.CONTAINER;
 
     @BeforeAll

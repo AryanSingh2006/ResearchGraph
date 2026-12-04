@@ -33,3 +33,12 @@ docker compose up -d runner
 
 The service listens on `127.0.0.1:8000`. The limit tests only run on Linux, so run the tests in
 the container rather than on Windows.
+
+Coverage report (the app folder in the image is not writable, so the data file goes to `/tmp`):
+
+```
+docker compose run --rm -e COVERAGE_FILE=/tmp/.coverage runner pytest --cov=app --cov-report=term-missing
+```
+
+`app/sitecustomize.py` shows 0% because it only runs inside the script processes; it is covered
+by `test_network_is_blocked` in `tests/test_api.py`.

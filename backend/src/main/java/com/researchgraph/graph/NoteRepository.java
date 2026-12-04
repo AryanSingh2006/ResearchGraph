@@ -11,6 +11,8 @@ public interface NoteRepository extends JpaRepository<Note, UUID> {
 
     List<Note> findByNodeIdOrderByCreatedAtAsc(UUID nodeId);
 
+    List<Note> findByWorkspaceIdOrderByCreatedAtAsc(UUID workspaceId);
+
     Optional<Note> findByIdAndWorkspaceId(UUID id, UUID workspaceId);
 
     @Query(value = """

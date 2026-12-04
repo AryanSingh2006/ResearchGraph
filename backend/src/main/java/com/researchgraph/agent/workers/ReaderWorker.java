@@ -27,7 +27,9 @@ import org.springframework.stereotype.Component;
 
 /**
  * Reader: for each node, fetch the link if the node has no text yet (web page or PDF), then summarise with the LLM.
- * Long texts are read in chunks: each chunk gets short notes, the notes are merged into one summary.
+ * When the text has an abstract (from the page's markup or found in the text), only the abstract is summarised:
+ * one call, and it is what the authors say matters. Otherwise the reference list and other back matter are cut
+ * off and long texts are read in chunks: each chunk gets short notes, the notes are merged into one summary.
  * It never overwrites a summary someone already wrote unless the task says "overwrite": true.
  */
 @Component
@@ -37,6 +39,7 @@ public class ReaderWorker implements AgentWorker {
     static final int MAX_CONTENT_CHARS = 200_000;
     static final int SUMMARY_TOKENS = 350;
     static final int NOTES_TOKENS = 200;
+    static final String ABSTRACT_KEY = "abstract";
 
     private final NodeRepository nodeRepository;
     private final MapEventService events;
@@ -82,16 +85,22 @@ public class ReaderWorker implements AgentWorker {
             }
 
             long started = System.nanoTime();
-            List<String> chunks = TextMaths.chunks(text, properties.readerChunkChars(), properties.readerMaxChunks());
-            String summary = summarise(node.getTitle(), chunks);
+            String pageAbstract = fetched == null ? null : PaperText.usableAbstract(fetched.abstractText());
+            String abstractText = firstNonNull(pageAbstract, storedAbstract(node), PaperText.abstractOf(text));
+            List<String> chunks = abstractText != null ? List.of(abstractText) : TextMaths.chunks(
+                    PaperText.withoutBackMatter(text), properties.readerChunkChars(), properties.readerMaxChunks());
+            String summary = abstractText != null
+                    ? clean(llm.generate(Prompts.SUMMARY_SYSTEM, Prompts.abstractSummary(node.getTitle(), abstractText),
+                            SUMMARY_TOKENS))
+                    : summarise(node.getTitle(), chunks);
             double seconds = Math.round((System.nanoTime() - started) / 1e8) / 10.0;
             if (summary.isBlank()) {
                 skipped.add(payload("nodeId", nodeId, "reason", "The model returned an empty summary"));
                 continue;
             }
-            if (save(action, agent, nodeId, summary, fetched, overwrite)) {
+            if (save(action, agent, nodeId, summary, fetched, pageAbstract, overwrite)) {
                 summarised.add(payload("nodeId", nodeId, "seconds", seconds, "chunks", chunks.size(),
-                        "fetched", fetched != null));
+                        "fetched", fetched != null, "fromAbstract", abstractText != null));
             } else {
                 skipped.add(payload("nodeId", nodeId, "reason", "Someone wrote a summary while it was being read"));
             }
@@ -113,8 +122,25 @@ public class ReaderWorker implements AgentWorker {
         return clean(llm.generate(Prompts.SUMMARY_SYSTEM, Prompts.combine(title, notes), SUMMARY_TOKENS));
     }
 
+    /** An abstract kept from an earlier fetch, so summarising again does not need the page. */
+    private static String storedAbstract(Node node) {
+        return node.getMetadata() != null && node.getMetadata().get(ABSTRACT_KEY) instanceof String stored
+                ? PaperText.usableAbstract(stored) : null;
+    }
+
+    @SafeVarargs
+    private static <T> T firstNonNull(T... values) {
+        for (T value : values) {
+            if (value != null) {
+                return value;
+            }
+        }
+        return null;
+    }
+
     /** Re-reads the node and writes only what the Reader produced, so edits made meanwhile are kept. */
-    private boolean save(AgentAction action, Agent agent, UUID nodeId, String summary, Fetched fetched, boolean overwrite) {
+    private boolean save(AgentAction action, Agent agent, UUID nodeId, String summary, Fetched fetched,
+                         String pageAbstract, boolean overwrite) {
         return tx.write(() -> {
             Node fresh = nodeRepository.findById(nodeId).orElse(null);
             if (fresh == null || (fresh.getSummary() != null && !overwrite)) {
@@ -127,6 +153,9 @@ public class ReaderWorker implements AgentWorker {
                 Map<String, Object> metadata = new HashMap<>(fresh.getMetadata());
                 metadata.put("fetched", payload("url", fetched.url(), "title", fetched.title(),
                         "contentType", fetched.contentType(), "at", Instant.now().toString()));
+                if (pageAbstract != null) {
+                    metadata.put(ABSTRACT_KEY, pageAbstract);
+                }
                 fresh.setMetadata(metadata);
             }
             fresh.setSummary(summary);

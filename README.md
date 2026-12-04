@@ -203,33 +203,83 @@ The backend reads `.env` from the folder it is started in, which is always the r
    experiment under Experiments to see the live log, the reproducibility card and the charts, and try the
    "What if..." bar. On a phone-sized screen the app switches to a list view with tabs at the bottom.
 
-5. Run the tests. The backend tests start their own throwaway Postgres in Docker, so Docker must be running:
-
-   ```powershell
-   backend\mvnw -f backend\pom.xml test
-   ```
-
-   The web app tests, type check and lint:
-
-   ```powershell
-   npm --prefix frontend test
-   ```
-
-   ```powershell
-   npm --prefix frontend run typecheck
-   ```
-
-   ```powershell
-   npm --prefix frontend run lint
-   ```
-
-   The runner has its own tests; the limit tests need Linux, so run them in the container:
-
-   ```powershell
-   docker compose run --rm runner pytest
-   ```
+5. Run the tests: see [Testing](#testing).
 
 To wipe the local database and start fresh: `docker compose down -v`.
+
+## Testing
+
+Every push and pull request runs the backend, web app, runner and extension tests on GitHub Actions
+(`.github/workflows/ci.yml`). Locally, Docker must be running.
+
+Backend tests with the coverage report (`backend/target/site/jacoco/index.html`). They start their own throwaway
+Postgres in Docker, and the build fails if coverage drops below the floor set in `pom.xml`:
+
+```powershell
+backend\mvnw -f backend\pom.xml verify
+```
+
+Web app: tests with coverage (`frontend/coverage/index.html`), type check and lint:
+
+```powershell
+npm --prefix frontend run test:coverage
+```
+
+```powershell
+npm --prefix frontend run typecheck
+```
+
+```powershell
+npm --prefix frontend run lint
+```
+
+Runner (the limit tests need Linux, so they run in the container):
+
+```powershell
+docker compose run --rm -e COVERAGE_FILE=/tmp/.coverage runner python -m pytest --cov=app
+```
+
+Chrome extension:
+
+```powershell
+node --test extension
+```
+
+End-to-end: one Playwright test clicks through the whole example journey in Chrome (register, add a paper and a
+question, summarise, cluster, accept a suggested link, reproduce the Dropout result, a what-if run, export,
+open a share link signed out). It starts its own backend on port 8081 with `LLM_PROVIDER=canned` (fixed answers
+instead of a model, so it takes under a minute) and the web app on port 5174, or reuses them if they are already
+running. Postgres and the runner must be up:
+
+```powershell
+docker compose up -d postgres runner
+```
+
+```powershell
+npm --prefix frontend run e2e
+```
+
+It uses the installed Chrome. Without Chrome, run `npx --prefix frontend playwright install chromium` once and set
+`$env:E2E_CHANNEL = "chromium"`. Traces and screenshots of a failed run are saved in the temp folder
+(`%TEMP%\researchgraph-e2e`); open one with `npx --prefix frontend playwright show-trace <path to trace.zip>`.
+
+## Extras
+
+- **Export.** Workspace menu -> "Export...": Markdown or PDF (topics, nodes with their notes and links, a
+  relationships table, experiments with their verdict and metrics) or JSON (everything, including the text read
+  from each page). Viewers can export too.
+- **Timeline.** The "Timeline" view replays how the map grew, event by event: play, pause, step, speed and a
+  slider. The canvas is read-only there.
+- **Share.** Workspace menu -> "Share..." (owners): add people by email as editor or viewer, and create read-only
+  links that open at `/s/<token>` without an account (no expiry, 7 or 30 days). Revoke a link to close it.
+- **Telegram.** Create a bot with @BotFather in Telegram (`/newbot`), put its token in `.env` as
+  `TELEGRAM_BOT_TOKEN` and restart the backend. Then in a workspace menu choose "Telegram...", press
+  "Link Telegram" and press Start in the chat that opens. When an agent waits for approval you get a message with
+  Approve and Reject buttons. Commands: `/status`, `/approvals`, `/approve <id>`, `/reject <id>`, `/unlink`,
+  `/help`. The bot uses long polling, so the laptop needs no public address.
+- **Chrome extension.** Load `extension/` unpacked in `chrome://extensions` (Developer mode), sign in with your
+  ResearchGraph account and send the open tabs of the window to a workspace. See
+  [extension/README.md](extension/README.md). Its tests run with `node --test extension`.
 
 ## License
 

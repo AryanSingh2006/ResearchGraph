@@ -30,7 +30,20 @@ public interface AgentActionRepository extends JpaRepository<AgentAction, UUID> 
 
     long countByWorkspaceIdAndTaskType(UUID workspaceId, TaskType taskType);
 
+    long countByWorkspaceIdAndStatus(UUID workspaceId, ActionStatus status);
+
     long countByAgentIdAndStatusAndIdNot(UUID agentId, ActionStatus status, UUID excludedId);
+
+    List<AgentAction> findByWorkspaceIdAndTaskTypeAndStatusIn(UUID workspaceId, TaskType taskType,
+                                                              Collection<ActionStatus> statuses);
+
+    /**
+     * Lock held until the transaction ends, one per workspace, so two task requests that arrive at the same moment
+     * are checked one after the other. pg_advisory_xact_lock returns void, hence the count around it.
+     */
+    @Query(value = "select count(*) from (select pg_advisory_xact_lock(hashtextextended(:key, 0))) l",
+            nativeQuery = true)
+    long lockForTasks(@Param("key") String key);
 
     /** Row lock, so the same action is never started twice. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)

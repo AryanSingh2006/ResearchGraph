@@ -10,10 +10,12 @@ import com.researchgraph.experiment.ExperimentRun;
 import com.researchgraph.experiment.ExperimentRunRepository;
 import com.researchgraph.graph.GraphLookup;
 import java.util.Comparator;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.random.RandomGenerator;
 import java.util.stream.Collectors;
@@ -42,6 +44,9 @@ public class ControllerAgent {
     private final AgentProperties properties;
     private final RandomGenerator random = RandomGenerator.getDefault();
 
+    private static final Set<TaskType> ONE_AT_A_TIME =
+            EnumSet.of(TaskType.SUMMARISE, TaskType.FIND_SOURCES, TaskType.CLUSTER, TaskType.SUGGEST_LINKS);
+
     @PreAuthorize("@workspaceAccess.canEdit(#workspaceId)")
     @Transactional
     public ActionResponse submit(UUID workspaceId, TaskRequest request) {
@@ -52,6 +57,7 @@ public class ControllerAgent {
             throw ApiException.badRequest(type + " needs at least one node in nodeIds");
         }
         nodeIds.forEach(nodeId -> graphLookup.node(workspaceId, nodeId));
+        refuseOverlap(workspaceId, type, nodeIds);
 
         List<Agent> team = agentRepository.findByWorkspaceId(workspaceId);
         Agent agent = request.agentId() != null ? chosenByUser(team, request.agentId(), type) : pickBest(team, type);
@@ -101,6 +107,48 @@ public class ControllerAgent {
         }
         spawnIfBusy(workspaceId, type, team);
         return action;
+    }
+
+    /**
+     * A map task is refused while the same kind of task is still open for any of its nodes (an empty node list
+     * means the whole map). Two Readers on one node would do the work twice and the slower one fails when it saves.
+     */
+    private void refuseOverlap(UUID workspaceId, TaskType type, List<UUID> nodeIds) {
+        if (!ONE_AT_A_TIME.contains(type)) {
+            return;
+        }
+        actionRepository.lockForTasks("tasks:" + workspaceId);
+        for (AgentAction open : actionRepository.findByWorkspaceIdAndTaskTypeAndStatusIn(workspaceId, type,
+                AgentRegistry.OPEN)) {
+            List<UUID> busy = nodeIdsOf(open);
+            if (busy.isEmpty() || nodeIds.isEmpty()) {
+                throw ApiException.conflict("Already " + doing(type) + " "
+                        + (busy.isEmpty() ? "the whole map" : "part of the map") + ". Wait until that task finishes.");
+            }
+            for (UUID nodeId : nodeIds) {
+                if (busy.contains(nodeId)) {
+                    throw ApiException.conflict("Already " + doing(type) + " \""
+                            + graphLookup.node(workspaceId, nodeId).getTitle() + "\". Wait until that task finishes.");
+                }
+            }
+        }
+    }
+
+    private static List<UUID> nodeIdsOf(AgentAction action) {
+        if (!(action.getPayload().get("nodeIds") instanceof List<?> ids)) {
+            return List.of();
+        }
+        return ids.stream().map(id -> UUID.fromString(String.valueOf(id))).toList();
+    }
+
+    private static String doing(TaskType type) {
+        return switch (type) {
+            case SUMMARISE -> "summarising";
+            case FIND_SOURCES -> "finding sources for";
+            case CLUSTER -> "grouping";
+            case SUGGEST_LINKS -> "suggesting links for";
+            default -> "working on";
+        };
     }
 
     /** Experiment jobs work on an experiment (plan, set up) or on one run (run, fix) of this workspace. */

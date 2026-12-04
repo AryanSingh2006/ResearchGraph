@@ -34,3 +34,6 @@ databaseChangeLog:
   - include:
       file: sql/011_experiment_engine.sql
       relativeToChangelogFile: true
+  - include:
+      file: sql/012_telegram.sql
+      relativeToChangelogFile: true
