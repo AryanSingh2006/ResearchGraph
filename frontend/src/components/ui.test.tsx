@@ -1,7 +1,8 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { Button, IconButton, Input, MenuItem, Select, Tabs, TextArea } from './ui';
+import { useState } from 'react';
+import { Button, Field, IconButton, Input, MenuItem, MenuPanel, Modal, Select, Tabs, TextArea } from './ui';
 
 // jsdom does not run CSS, so these check that every control carries the classes for each state
 const has = (el: HTMLElement, ...classes: string[]) => classes.forEach((c) => expect(el.className).toContain(c));
@@ -115,5 +116,92 @@ describe('menu item', () => {
     expect(loading.querySelector('svg.animate-spin')).not.toBeNull();
     await userEvent.click(loading);
     expect(onClick).not.toHaveBeenCalled();
+  });
+});
+
+describe('keyboard', () => {
+  function ViewTabs() {
+    const [view, setView] = useState<'graph' | 'list' | 'timeline'>('graph');
+    return <Tabs label="Map view" value={view} onChange={setView}
+      items={[{ id: 'graph', label: 'Graph' }, { id: 'list', label: 'List' }, { id: 'timeline', label: 'Timeline' }]} />;
+  }
+
+  it('tabs are one stop for Tab, and the arrow keys move and select', async () => {
+    render(<><ViewTabs /><button type="button">after</button></>);
+    await userEvent.tab();
+    expect(screen.getByRole('tab', { name: 'Graph' })).toHaveFocus();
+    await userEvent.keyboard('{ArrowRight}');
+    expect(screen.getByRole('tab', { name: 'List' })).toHaveFocus();
+    expect(screen.getByRole('tab', { name: 'List' })).toHaveAttribute('aria-selected', 'true');
+    await userEvent.keyboard('{ArrowLeft}{ArrowLeft}');
+    expect(screen.getByRole('tab', { name: 'Timeline' })).toHaveAttribute('aria-selected', 'true');
+    await userEvent.tab();
+    expect(screen.getByRole('button', { name: 'after' })).toHaveFocus();
+  });
+
+  it('a menu takes focus on its first item and the arrow keys walk through it', async () => {
+    render(
+      <MenuPanel>
+        <MenuItem onClick={() => {}}>Share</MenuItem>
+        <MenuItem onClick={() => {}} disabled>Export</MenuItem>
+        <MenuItem onClick={() => {}}>Telegram</MenuItem>
+      </MenuPanel>,
+    );
+    expect(screen.getByRole('menuitem', { name: 'Share' })).toHaveFocus();
+    await userEvent.keyboard('{ArrowDown}');
+    expect(screen.getByRole('menuitem', { name: 'Telegram' })).toHaveFocus();
+    await userEvent.keyboard('{ArrowDown}');
+    expect(screen.getByRole('menuitem', { name: 'Share' })).toHaveFocus();
+    await userEvent.keyboard('{End}');
+    expect(screen.getByRole('menuitem', { name: 'Telegram' })).toHaveFocus();
+  });
+
+  it('a dialog takes focus, keeps Tab inside, and gives focus back when it closes', async () => {
+    function Opener() {
+      const [open, setOpen] = useState(false);
+      return (
+        <>
+          <button type="button" onClick={() => setOpen(true)}>Open</button>
+          {open && (
+            <Modal title="Rename" onClose={() => setOpen(false)}>
+              <Field label="Name"><Input /></Field>
+              <Button onClick={() => setOpen(false)}>Done</Button>
+            </Modal>
+          )}
+        </>
+      );
+    }
+    render(<Opener />);
+    const opener = screen.getByRole('button', { name: 'Open' });
+    await userEvent.click(opener);
+    const dialog = screen.getByRole('dialog', { name: 'Rename' });
+    expect(dialog).toHaveFocus();
+    await userEvent.tab();
+    expect(screen.getByRole('button', { name: 'Close' })).toHaveFocus();
+    await userEvent.tab();
+    await userEvent.tab();
+    expect(screen.getByRole('button', { name: 'Done' })).toHaveFocus();
+    await userEvent.tab();
+    expect(screen.getByRole('button', { name: 'Close' })).toHaveFocus();
+    await userEvent.click(screen.getByRole('button', { name: 'Done' }));
+    expect(opener).toHaveFocus();
+  });
+});
+
+describe('field', () => {
+  it('names the control by its label and reads the error with it', () => {
+    render(<Field label="Email" error="Already in use"><Input /></Field>);
+    const input = screen.getByLabelText('Email');
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect(input).toHaveAccessibleDescription('Already in use');
+  });
+
+  it('still names a control that sits inside a wrapper', () => {
+    render(
+      <Field label="Give the team a task">
+        <div><Select><option>Cluster</option></Select><button type="button">Run</button></div>
+      </Field>,
+    );
+    expect(screen.getByLabelText('Give the team a task').tagName).toBe('SELECT');
   });
 });

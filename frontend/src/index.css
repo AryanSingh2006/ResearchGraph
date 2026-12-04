@@ -22,7 +22,8 @@
 
   --rg-fg: #0f1011;
   --rg-fg-muted: #3c4149;
-  --rg-fg-subtle: #6b6f76;
+  /* one step darker than Linear's #6b6f76 so meta text stays AA on surface-3 and surface-4 */
+  --rg-fg-subtle: #62666d;
   --rg-fg-faint: #9ea2a9;
 
   --rg-accent: #5e6ad2;
@@ -34,17 +35,19 @@
   --rg-ring: rgb(94 106 210 / 0.25);
 
   --rg-success: #27a644;
-  --rg-success-text: #1a7f33;
+  /* light -text tokens are AA (4.5:1) on their soft fill over surface-3, the darkest surface a badge sits on */
+  --rg-success-text: #18742e;
   --rg-success-soft: rgb(39 166 68 / 0.1);
   --rg-warning: #d9860b;
-  --rg-warning-text: #a35f00;
+  --rg-warning-text: #935500;
   --rg-warning-soft: rgb(217 134 11 / 0.1);
   --rg-warning-border: rgb(217 134 11 / 0.35);
+  --rg-on-warning: #0f1011;
   --rg-error: #e5484d;
-  --rg-error-text: #c4302b;
+  --rg-error-text: #b82d28;
   --rg-error-soft: rgb(229 72 77 / 0.1);
   --rg-running: #3b82f6;
-  --rg-running-text: #1f6fd1;
+  --rg-running-text: #1c63ba;
   --rg-running-soft: rgb(59 130 246 / 0.1);
 
   --rg-node-page: #5f6878;
@@ -54,11 +57,15 @@
   --rg-node-note: #8f7a14;
   --rg-node-question: #b33f80;
   --rg-node-result: #0f849a;
+  --rg-tile-mix: 10%;
 
   --rg-edge: #b8bdc5;
   --rg-grid: #d9dce1;
-  --rg-chart-1: #5e6ad2;
-  --rg-chart-2: #b8bdc5;
+  --rg-topic-fill: rgb(243 244 245 / 0.6);
+  --rg-topic-fill-far: rgb(236 238 240 / 0.9);
+  --rg-far-mix: 26%;
+  --rg-chart-1: #3b82f6;
+  --rg-chart-2: #62666d;
 
   --rg-code-bg: #f5f6f6;
   --rg-code-fg: #3c4149;
@@ -100,6 +107,7 @@
   --rg-warning-text: #f2b25c;
   --rg-warning-soft: rgb(240 164 58 / 0.14);
   --rg-warning-border: rgb(240 164 58 / 0.3);
+  --rg-on-warning: #010102;
   --rg-error: #eb5757;
   --rg-error-text: #f07878;
   --rg-error-soft: rgb(235 87 87 / 0.14);
@@ -114,11 +122,15 @@
   --rg-node-note: #c9b458;
   --rg-node-question: #d46aa8;
   --rg-node-result: #38b8d0;
+  --rg-tile-mix: 14%;
 
   --rg-edge: #4a4d55;
   --rg-grid: #1c1e22;
-  --rg-chart-1: #828fff;
-  --rg-chart-2: #4a4d55;
+  --rg-topic-fill: rgb(255 255 255 / 0.015);
+  --rg-topic-fill-far: rgb(255 255 255 / 0.035);
+  --rg-far-mix: 34%;
+  --rg-chart-1: #4ea7fc;
+  --rg-chart-2: #8a8f98;
 
   --rg-code-bg: #08090a;
   --rg-code-fg: #d0d6e0;
@@ -159,6 +171,7 @@
   --color-warning-text: var(--rg-warning-text);
   --color-warning-soft: var(--rg-warning-soft);
   --color-warning-border: var(--rg-warning-border);
+  --color-on-warning: var(--rg-on-warning);
   --color-error: var(--rg-error);
   --color-error-text: var(--rg-error-text);
   --color-error-soft: var(--rg-error-soft);
@@ -167,18 +180,6 @@
   --color-running-soft: var(--rg-running-soft);
   --color-code-bg: var(--rg-code-bg);
   --color-code-fg: var(--rg-code-fg);
-
-  /* older names, kept so nothing that still uses them breaks */
-  --color-danger: var(--rg-error);
-  --color-danger-text: var(--rg-error-text);
-  --color-danger-soft: var(--rg-error-soft);
-  --color-info: var(--rg-running-text);
-  --color-info-soft: var(--rg-running-soft);
-  --color-brand-50: var(--rg-accent-soft);
-  --color-brand-100: var(--rg-accent-soft);
-  --color-brand-500: var(--rg-accent);
-  --color-brand-600: var(--rg-accent);
-  --color-brand-700: var(--rg-accent-text);
 
   /* one elevation per element: in-flow cards have a border and no shadow, floating layers a shadow */
   --shadow-xs: none;
@@ -227,11 +228,19 @@
 
   --animate-fade-in: rg-fade-in 160ms ease-out;
   --animate-pop-in: rg-pop-in 180ms cubic-bezier(0.16, 1, 0.3, 1);
-  --animate-slide-in-right: rg-slide-in-right 220ms cubic-bezier(0.16, 1, 0.3, 1);
-  --animate-slide-up: rg-slide-up 240ms cubic-bezier(0.16, 1, 0.3, 1);
+  --animate-slide-in-right: rg-slide-in-right 190ms cubic-bezier(0.16, 1, 0.3, 1);
+  --animate-slide-up: rg-slide-up 190ms cubic-bezier(0.16, 1, 0.3, 1);
   --animate-shimmer: rg-shimmer 1.4s ease-in-out infinite;
+  --animate-status-pulse: rg-status-pulse 1.6s ease-in-out infinite;
   --animate-toast-in: rg-toast-in 180ms cubic-bezier(0.16, 1, 0.3, 1);
   --animate-toast-out: rg-toast-out 140ms cubic-bezier(0.4, 0, 1, 1) forwards;
+  --animate-arrive: rg-arrive 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* a row that came in live: drops into place from just above, where new items enter the list */
+@keyframes rg-arrive {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: none; }
 }
 
 @keyframes rg-toast-in {
@@ -266,6 +275,11 @@ body:has(.react-flow__minimap) {
 @keyframes rg-slide-up {
   from { transform: translateY(24px); opacity: 0; }
   to { transform: none; opacity: 1; }
+}
+
+@keyframes rg-status-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.8); }
 }
 
 @keyframes rg-shimmer {
@@ -335,6 +349,8 @@ body:has(.react-flow__minimap) {
   *::before,
   *::after {
     animation-duration: 1ms !important;
+    /* one short run instead of an infinite 1ms flicker for pulses and skeleton shimmer */
+    animation-iteration-count: 1 !important;
     transition-duration: 1ms !important;
   }
 }
@@ -346,44 +362,174 @@ body:has(.react-flow__minimap) {
   --xy-edge-stroke: var(--rg-edge);
   --xy-handle-background-color: var(--rg-surface);
   --xy-handle-border-color: var(--rg-border-strong);
-  --xy-controls-button-background-color: var(--rg-elevated);
-  --xy-controls-button-background-color-hover: var(--rg-surface-2);
-  --xy-controls-button-color: var(--rg-fg-muted);
-  --xy-controls-button-color-hover: var(--rg-fg);
-  --xy-controls-button-border-color: var(--rg-border);
-  --xy-controls-box-shadow: var(--rg-shadow-float);
   --xy-minimap-background-color: var(--rg-elevated);
   --xy-minimap-mask-background-color: color-mix(in srgb, var(--rg-bg) 60%, transparent);
+  --xy-minimap-mask-stroke-color: var(--rg-border-strong);
+  --xy-minimap-mask-stroke-width: 1;
   --xy-minimap-node-background-color: var(--rg-surface-3);
-  --xy-attribution-background-color: transparent;
+  --xy-connectionline-stroke-default: var(--rg-accent);
 }
 
-.react-flow__controls {
-  border-radius: 12px;
-  overflow: hidden;
-  box-shadow: var(--rg-shadow-float);
+/* the dot grid thins out when zoomed out, where it would turn into grey haze behind the blocks */
+.rg-grid {
+  transition: opacity 160ms ease;
 }
 
-.react-flow__minimap {
-  border-radius: 12px;
-  overflow: hidden;
-  box-shadow: var(--rg-shadow-float);
+.rg-level-mid .rg-grid {
+  opacity: 0.6;
 }
 
-.react-flow__handle {
-  width: 8px;
-  height: 8px;
-  border-width: 1.5px;
-  transition: transform 120ms ease;
-}
-
-.react-flow__node:hover .react-flow__handle {
-  border-color: var(--rg-accent);
-}
-
-/* connection dots show on hover, on the selected node and while a link is being drawn */
-.rg-handle {
+.rg-level-far .rg-grid {
   opacity: 0;
+}
+
+/* node card: one level of elevation (surface-1 and a hairline), state changes the border only */
+.rg-card {
+  position: relative;
+  border: 1px solid var(--rg-border);
+  border-radius: 12px;
+  background: var(--rg-surface);
+  transition: background-color 120ms ease, border-color 120ms ease, box-shadow 120ms ease, opacity 120ms ease;
+}
+
+.react-flow__node:hover > .rg-card {
+  background: var(--rg-surface-2);
+  border-color: var(--rg-border-strong);
+}
+
+/* 2px selected border without moving the content: the second pixel and the soft ring are box shadows */
+.rg-card.rg-card-selected,
+.react-flow__node:hover > .rg-card.rg-card-selected {
+  border-color: var(--rg-accent);
+  box-shadow: 0 0 0 1px var(--rg-accent), 0 0 0 4px color-mix(in srgb, var(--rg-accent) 20%, transparent);
+}
+
+.rg-card.rg-card-dragging {
+  opacity: 0.96;
+  box-shadow: var(--rg-shadow-float);
+}
+
+.rg-card-far {
+  border-color: color-mix(in srgb, var(--rg-type) 55%, transparent);
+  background: color-mix(in srgb, var(--rg-type) var(--rg-far-mix), var(--rg-surface));
+}
+
+.react-flow__node:hover > .rg-card-far {
+  border-color: var(--rg-type);
+  background: color-mix(in srgb, var(--rg-type) calc(var(--rg-far-mix) + 12%), var(--rg-surface));
+}
+
+.react-flow__node-research:focus-visible {
+  outline: none;
+}
+
+.react-flow__node-research:focus-visible > .rg-card {
+  outline: 2px solid var(--rg-accent);
+  outline-offset: 3px;
+}
+
+/* topic frame: a place, not a type, so it stays neutral; its own colour is only the dot by the name */
+.rg-topic {
+  border: 1px dashed var(--rg-border-strong);
+  border-radius: 16px;
+  background: var(--rg-topic-fill);
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.react-flow__node-topic:hover .rg-topic {
+  border-style: solid;
+}
+
+.rg-level-far .rg-topic {
+  border-style: solid;
+  background: var(--rg-topic-fill-far);
+}
+
+.rg-topic.rg-topic-target {
+  border: 1px solid var(--rg-accent);
+  background: var(--rg-accent-soft);
+}
+
+.rg-topic.rg-topic-leaving {
+  border-color: var(--rg-warning);
+  background: transparent;
+}
+
+/* edges: hover and selection turn the line lavender; the inline stroke is the resting colour */
+.react-flow__edge:hover .react-flow__edge-path {
+  stroke: var(--rg-accent) !important;
+  stroke-width: 2px !important;
+}
+
+.react-flow__edge-path {
+  transition: stroke 120ms ease, opacity 120ms ease;
+}
+
+/* accept and reject sit inside the suggested label, shown on hover and keyboard focus, always on touch */
+.rg-edge-actions {
+  display: none;
+}
+
+.rg-edge-label:hover .rg-edge-actions,
+.rg-edge-label:focus-within .rg-edge-actions,
+.rg-edge-label.is-open .rg-edge-actions {
+  display: inline-flex;
+}
+
+@media (pointer: coarse) {
+  .rg-edge-actions {
+    display: inline-flex;
+  }
+}
+
+/* one node in focus (hovered or the only one selected): everything not linked to it steps back */
+.rg-focusing .react-flow__node-research,
+.rg-focusing .react-flow__edge,
+.rg-focusing .rg-edge-label {
+  opacity: 0.22;
+  transition: opacity 140ms ease;
+}
+
+.react-flow__node-research,
+.react-flow__edge,
+.rg-edge-label {
+  transition: opacity 140ms ease;
+}
+
+/* a dense board shows a link's label only while it is in focus, selected, open or waiting for a decision */
+.rg-dense .rg-edge-label:not(.is-pinned) {
+  visibility: hidden;
+}
+
+/* no hover effects while the board is moving under the mouse */
+.rg-moving .react-flow__node {
+  pointer-events: none;
+}
+
+/* minimap and its nodes */
+.rg-minimap.react-flow__minimap {
+  margin: 16px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--rg-elevated);
+  box-shadow: var(--rg-shadow-float);
+}
+
+.rg-minimap .rg-mini-topic {
+  fill: var(--rg-topic-fill-far);
+  stroke: var(--rg-border-strong);
+  stroke-width: 6;
+}
+
+/* connection dots: 10px, hidden until the node is hovered or selected, or a link is being drawn */
+.react-flow__handle.rg-handle {
+  width: 10px;
+  height: 10px;
+  border-width: 1.5px;
+  border-color: var(--rg-border-strong);
+  background: var(--rg-surface);
+  opacity: 0;
+  transition: opacity 120ms ease, background-color 120ms ease, border-color 120ms ease;
 }
 
 .react-flow__node:hover .rg-handle,
@@ -394,15 +540,15 @@ body:has(.react-flow__minimap) {
   opacity: 1;
 }
 
-/* each side's handle is placed with its own transform, so hover changes the colour only */
-.rg-handle {
-  width: 10px;
-  height: 10px;
-}
-
-.rg-handle:hover {
+.react-flow__handle.rg-handle:hover,
+.rg-handle.connectingto,
+.rg-handle.valid {
   background: var(--rg-accent);
   border-color: var(--rg-accent);
+}
+
+.rg-level-far .rg-handle {
+  display: none;
 }
 
 /* a dragged node outside its topic frame: dropping it now takes it out of the topic */
@@ -417,12 +563,36 @@ body:has(.react-flow__minimap) {
 .react-flow__node.rg-new > div {
   outline: 2px solid var(--rg-accent);
   outline-offset: 4px;
-  animation: rg-new-pulse 900ms ease-out;
+  animation: rg-new-pulse 900ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 @keyframes rg-new-pulse {
   from { outline-offset: 12px; outline-color: transparent; }
   to { outline-offset: 4px; }
+}
+
+/* a node that arrived while the board was open; the child scales so React Flow keeps the position transform */
+.react-flow__node.rg-node-in > div {
+  animation: rg-node-in 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes rg-node-in {
+  from { opacity: 0; transform: scale(0.94); }
+  to { opacity: 1; transform: none; }
+}
+
+/* the inert copy left behind for a moment by a deleted node */
+.react-flow__node.rg-node-out {
+  pointer-events: none;
+}
+
+.react-flow__node.rg-node-out > div {
+  animation: rg-node-out 120ms cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
+@keyframes rg-node-out {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: scale(0.96); }
 }
 
 /* selection box drawn by dragging on the board */
@@ -445,9 +615,9 @@ body:has(.react-flow__minimap) {
   cursor: default;
 }
 
-/* React Flow default handles are tiny on touch screens */
+/* fingers need bigger dots */
 @media (pointer: coarse) {
-  .react-flow__handle {
+  .react-flow__handle.rg-handle {
     width: 14px;
     height: 14px;
   }

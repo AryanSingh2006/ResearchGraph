@@ -109,42 +109,42 @@ export default function TimelineView({ map, tags }: Props) {
       <div role="group" aria-label="Replay controls" className="shrink-0 space-y-2 border-t border-border bg-surface px-3 py-2.5">
         <div className="flex items-center gap-1.5">
           <IconButton size="sm" aria-label="Step back" title="Step back" disabled={current === 0} onClick={() => go(current - 1)}>
-            <StepBackIcon size={15} />
+            <StepBackIcon size={16} />
           </IconButton>
           <IconButton size="sm" variant="primary" aria-label={playing ? 'Pause' : 'Play'} title={playing ? 'Pause' : 'Play'}
             onClick={togglePlay}>
-            {playing ? <PauseIcon size={15} /> : <PlayIcon size={14} />}
+            {playing ? <PauseIcon size={16} /> : <PlayIcon size={14} />}
           </IconButton>
           <IconButton size="sm" aria-label="Step forward" title="Step forward" disabled={current === last} onClick={() => go(current + 1)}>
-            <StepForwardIcon size={15} />
+            <StepForwardIcon size={16} />
           </IconButton>
           <input type="range" min={0} max={last} value={current} aria-label="Replay position"
             aria-valuetext={`Change ${current + 1} of ${events.length}`}
             onChange={(e) => go(Number(e.target.value))}
             className="mx-1.5 h-1.5 min-w-0 flex-1 cursor-pointer accent-[var(--rg-accent)]" />
-          <span className="shrink-0 text-xs tabular-nums text-fg-subtle">{current + 1} / {events.length}</span>
+          <span className="shrink-0 text-caption tabular-nums text-fg-subtle">{current + 1} / {events.length}</span>
           <div role="group" aria-label="Replay speed" className="ml-1 hidden shrink-0 gap-0.5 rounded-lg bg-surface-2 p-0.5 ring-1 ring-inset ring-border sm:inline-flex">
             {SPEEDS.map((s) => (
               <button key={s} type="button" aria-pressed={speed === s} onClick={() => setSpeed(s)}
-                className={`h-6 rounded-md px-2 text-xs font-medium tabular-nums transition-colors ${speed === s ? 'bg-surface text-fg shadow-xs ring-1 ring-border' : 'text-fg-subtle hover:text-fg'}`}>
+                className={`h-6 rounded-md px-2 text-caption font-medium tabular-nums transition-colors ${speed === s ? 'bg-surface text-fg shadow-xs ring-1 ring-border' : 'text-fg-subtle hover:text-fg'}`}>
                 {s}x
               </button>
             ))}
           </div>
         </div>
         {event && (
-          <div className="flex min-w-0 items-center gap-2 text-[13px]">
-            <Avatar name={actorName} className="h-6 w-6 text-[10px]" />
+          <div className="flex min-w-0 items-center gap-2 text-body-sm">
+            <Avatar name={actorName} className="h-6 w-6 text-micro" />
             <p className="min-w-0 flex-1 truncate text-fg" aria-live="polite" title={sentence}>{sentence}</p>
             <time dateTime={event.createdAt} title={new Date(event.createdAt).toLocaleString()}
-              className="shrink-0 text-xs tabular-nums text-fg-subtle">
+              className="shrink-0 text-caption tabular-nums text-fg-subtle">
               {new Date(event.createdAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}
               <span className="hidden sm:inline"> ({timeAgo(event.createdAt)})</span>
             </time>
           </div>
         )}
         {timeline.data?.truncated && (
-          <p className="text-xs text-fg-subtle">Only the first {MAX_EVENTS.toLocaleString()} changes are replayed.</p>
+          <p className="text-caption text-fg-subtle">Only the first {MAX_EVENTS.toLocaleString()} changes are replayed.</p>
         )}
       </div>
     </div>

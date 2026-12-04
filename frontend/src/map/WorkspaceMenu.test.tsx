@@ -51,7 +51,7 @@ describe('workspace menu', () => {
 
   it('the owner gets every entry', async () => {
     expect(await openMenu('OWNER')).toEqual([
-      'Load Dropout sample', 'New topic', 'Export…', 'Share…', 'Telegram…', 'Workspace settings',
+      'Load Dropout sample', 'New topic', 'Share…', 'Export…', 'Telegram…', 'Workspace settings',
     ]);
   });
 

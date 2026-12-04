@@ -43,7 +43,7 @@ describe('selection panel', () => {
   it('groups the nodes into a new topic', async () => {
     const requests = record();
     renderApp(<SelectionPanel ids={['a', 'b']} map={map} />);
-    await userEvent.selectOptions(screen.getByLabelText('Topic for the selected nodes'), 'New topic...');
+    await userEvent.selectOptions(screen.getByLabelText('Topic for the selected nodes'), 'New topic…');
     await userEvent.type(screen.getByLabelText('New topic name'), 'Regularisation');
     await userEvent.click(screen.getByRole('button', { name: /Group as new topic/ }));
     await waitFor(() => expect(requests.filter((r) => r.method === 'PATCH')).toHaveLength(2));

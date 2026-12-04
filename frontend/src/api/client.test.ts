@@ -63,6 +63,23 @@ describe('api client', () => {
     expect(seen).toEqual(['Bearer access-2', 'Bearer access-2']);
   });
 
+  it('refreshes with the token another tab saved last, not the spent one this tab loaded with', async () => {
+    localStorage.setItem('rg.refreshToken', 'refresh-from-other-tab');
+    let sent: unknown;
+    server.use(
+      mock.get('/api/v1/workspaces', ({ request }) =>
+        request.headers.get('Authorization') === 'Bearer access-2'
+          ? HttpResponse.json([])
+          : HttpResponse.json({ status: 401, message: 'expired' }, { status: 401 })),
+      mock.post('/api/v1/auth/refresh', async ({ request }) => {
+        sent = await request.json();
+        return HttpResponse.json(tokens(2));
+      }),
+    );
+    await expect(get('/workspaces')).resolves.toEqual([]);
+    expect(sent).toEqual({ refreshToken: 'refresh-from-other-tab' });
+  });
+
   it('signs out when the refresh fails', async () => {
     server.use(
       mock.get('/api/v1/workspaces', () => HttpResponse.json({ status: 401, message: 'expired' }, { status: 401 })),

@@ -1,10 +1,11 @@
 import { type FormEvent, useState } from 'react';
 import { type AgentCommand, useAgentCommand, useAgents, useSubmitTask } from '../api/agents';
 import type { Agent, TaskType } from '../api/types';
-import { PlayIcon } from '../components/icons';
-import { Avatar, Button, ErrorText, Field, Select } from '../components/ui';
-import { ListSkeleton } from './Feed';
+import { AgentsIcon, PlayIcon } from '../components/icons';
+import { ErrorState, LoadingRows } from '../components/states';
+import { Avatar, Button, EmptyState, ErrorText, Field, Select } from '../components/ui';
 import { formatNumber, label } from '../lib/format';
+import { statusStyle } from '../lib/status';
 import { useWorkspaceInfo } from '../lib/workspaceContext';
 import { useUiStore } from '../store/uiStore';
 import { StatusBadge } from './status';
@@ -15,61 +16,75 @@ const MANUAL_TASKS: TaskType[] = ['SUMMARISE', 'CLUSTER', 'SUGGEST_LINKS', 'FIND
 export default function AgentList() {
   const { wid, canEdit } = useWorkspaceInfo();
   const agents = useAgents(wid);
-  if (agents.isLoading) return <ListSkeleton rows={3} />;
+  if (agents.isLoading) return <LoadingRows rows={3} label="Loading agents" />;
   return (
-    <div className="space-y-3 p-4">
+    <div>
       {canEdit && <RunTaskForm />}
-      <ErrorText error={agents.error} />
-      <ul className="space-y-2">
-        {agents.data?.map((a) => <AgentCard key={a.id} agent={a} />)}
+      {agents.error && !agents.data && (
+        <ErrorState error={agents.error} onRetry={() => void agents.refetch()} retrying={agents.isFetching} />
+      )}
+      {agents.data?.length === 0 && (
+        <EmptyState icon={<AgentsIcon size={20} />} title="No agents yet">
+          The team is created with the workspace. Reload the page; if this stays empty, the backend did not start its agents.
+        </EmptyState>
+      )}
+      <ul className="divide-y divide-border">
+        {agents.data?.map((a) => <AgentRow key={a.id} agent={a} />)}
       </ul>
     </div>
   );
 }
 
-function AgentCard({ agent }: { agent: Agent }) {
+function AgentRow({ agent }: { agent: Agent }) {
   const { wid, canEdit } = useWorkspaceInfo();
   const command = useAgentCommand(wid);
   const commands: AgentCommand[] = agent.state === 'RETIRED' ? ['restore']
     : agent.state === 'PAUSED' ? ['resume', 'retire'] : ['pause', 'retire'];
+  const role = label(agent.role);
+  // most agents are named after their role, so "Reader / Reader" would repeat itself
+  const roleLine = [role !== agent.name ? role : null, agent.specialty ? `specialist for ${label(agent.specialty).toLowerCase()}` : null]
+    .filter(Boolean).join(', ');
   return (
-    <li className={`rounded-xl border border-border bg-surface p-3.5 text-sm shadow-xs transition-opacity ${agent.state === 'RETIRED' ? 'opacity-60' : ''}`}>
-      <div className="flex items-center gap-2.5">
-        <Avatar name={agent.name} className="h-8 w-8" />
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center justify-between gap-2">
-            <span className="truncate font-medium text-fg">{agent.name}</span>
-            <StatusBadge status={agent.state} />
-          </div>
-          <p className="truncate text-xs text-fg-subtle">{label(agent.role)}{agent.specialty && `, specialist for ${label(agent.specialty)}`}</p>
+    <li className={`flex gap-3 px-4 py-3 transition-opacity ${statusStyle('agent', agent.state).faded ? 'opacity-60' : ''}`}>
+      <Avatar name={agent.name} />
+      <div className="min-w-0 flex-1">
+        <div className="flex h-7 items-center justify-between gap-2">
+          <span className="truncate text-label text-fg" title={agent.name}>{agent.name}</span>
+          <StatusBadge kind="agent" status={agent.state} />
         </div>
-      </div>
-      <p className="mt-2.5 flex flex-wrap gap-x-3 text-xs text-fg-subtle">
-        <span>Score <span className="font-medium tabular-nums text-fg">{formatNumber(agent.score, 2)}</span></span>
-        <span>{agent.ratedActions} rated</span>
-        {agent.openActions > 0 && <span className="text-running-text">{agent.openActions} open</span>}
-      </p>
-      <div className="mt-2.5 space-y-1.5">
-        {agent.taskScores.map((s) => (
-          <div key={s.taskType} className="flex items-center gap-2 text-[11px]">
-            <span className="w-32 truncate text-fg-muted">{label(s.taskType)}</span>
-            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-3" role="meter" aria-label={`${agent.name} ${label(s.taskType)} score`}
-              aria-valuemin={0} aria-valuemax={1} aria-valuenow={s.score}>
-              <div className="h-1.5 rounded-full bg-accent transition-[width] duration-500" style={{ width: `${Math.round(s.score * 100)}%` }} />
-            </div>
-            <span className="w-8 text-right tabular-nums text-fg-subtle">{formatNumber(s.score, 2)}</span>
+        {roleLine && <p className="truncate text-body-sm text-fg-muted" title={roleLine}>{roleLine.charAt(0).toUpperCase() + roleLine.slice(1)}</p>}
+        <p className="mt-1 flex flex-wrap items-baseline gap-x-3 text-caption text-fg-subtle">
+          <span title="Average reward over rated actions, from 0 to 1">
+            Score <span className="font-mono text-mono-sm tabular-nums text-fg">{formatNumber(agent.score, 2)}</span>
+          </span>
+          <span>{agent.ratedActions} rated</span>
+          {agent.openActions > 0 && <span className="text-running-text">{agent.openActions} open</span>}
+        </p>
+        {agent.taskScores.length > 0 && (
+          <div className="mt-2 space-y-1.5">
+            {agent.taskScores.map((s) => (
+              <div key={s.taskType} className="grid grid-cols-[minmax(0,8rem)_1fr_2.5rem] items-center gap-2 text-caption">
+                <span className="truncate text-fg-muted">{label(s.taskType)}</span>
+                <div className="h-1 overflow-hidden rounded-full bg-surface-3" role="meter" aria-label={`${agent.name} ${label(s.taskType)} score`}
+                  aria-valuemin={0} aria-valuemax={1} aria-valuenow={s.score}>
+                  <div className="h-1 rounded-full bg-fg-subtle transition-[width] duration-180 ease-out" style={{ width: `${Math.round(s.score * 100)}%` }} />
+                </div>
+                <span className="text-right font-mono text-mono-sm tabular-nums text-fg-subtle">{formatNumber(s.score, 2)}</span>
+              </div>
+            ))}
           </div>
-        ))}
+        )}
+        {canEdit && (
+          <div className="mt-2.5 flex gap-2">
+            {commands.map((c) => (
+              <Button key={c} variant="secondary" size="xs" disabled={command.isPending}
+                loading={command.isPending && command.variables?.command === c}
+                onClick={() => command.mutate({ id: agent.id, command: c })}>{label(c)}</Button>
+            ))}
+          </div>
+        )}
+        <ErrorText error={command.error} />
       </div>
-      {canEdit && (
-        <div className="mt-3 flex gap-2 border-t border-border pt-3">
-          {commands.map((c) => (
-            <Button key={c} variant="secondary" size="xs" disabled={command.isPending}
-              onClick={() => command.mutate({ id: agent.id, command: c })}>{label(c)}</Button>
-          ))}
-        </div>
-      )}
-      <ErrorText error={command.error} />
     </li>
   );
 }
@@ -90,17 +105,17 @@ function RunTaskForm() {
   };
 
   return (
-    <form className="rounded-xl border border-border bg-surface-2/60 p-3.5" onSubmit={run}>
+    <form className="border-b border-border px-4 py-4" onSubmit={run}>
       <Field label="Give the team a task">
         <div className="flex gap-2">
           <Select value={taskType} onChange={(e) => setTaskType(e.target.value as TaskType)}>
             {MANUAL_TASKS.map((t) => <option key={t} value={t}>{label(t)}</option>)}
           </Select>
-          <Button type="submit" disabled={needsNode && selection.length === 0} loading={submit.isPending}><PlayIcon size={13} />Run</Button>
+          <Button type="submit" disabled={needsNode && selection.length === 0} loading={submit.isPending}><PlayIcon size={14} />Run</Button>
         </div>
       </Field>
-      {needsNode && selection.length === 0 && <p className="mt-1.5 text-xs text-fg-subtle">Select one or more nodes on the map first.</p>}
-      {scoped && <p className="mt-1.5 text-xs text-fg-subtle">Runs on the {selection.length} selected node{selection.length > 1 ? 's' : ''}.</p>}
+      {needsNode && selection.length === 0 && <p className="mt-1.5 text-caption text-fg-subtle">Select one or more nodes on the map first.</p>}
+      {scoped && <p className="mt-1.5 text-caption text-fg-subtle">Runs on the {selection.length} selected node{selection.length > 1 ? 's' : ''}.</p>}
       <ErrorText error={submit.error} />
     </form>
   );

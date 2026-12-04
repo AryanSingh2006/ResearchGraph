@@ -56,7 +56,7 @@ describe('experiment drawer', () => {
     renderApp(<ExperimentDrawer experimentId="x1" />);
     expect(await screen.findByText('Does dropout help?')).toBeInTheDocument();
     expect(screen.getByRole('dialog', { name: 'Dropout sweep' })).toBeInTheDocument();
-    expect(screen.getByText('Dropout on two moons')).toBeInTheDocument();
+    expect(screen.getByText(/Dropout on two moons · 0 runs/)).toBeInTheDocument();
     expect(screen.getByText(/preparing the first run/)).toBeInTheDocument();
     expect(screen.getByText('The card appears after the first successful run.')).toBeInTheDocument();
   });
@@ -90,7 +90,7 @@ describe('experiment drawer', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Start a new run' }));
     await waitFor(() => expect(posts).toEqual([{ path: 'runs', body: {} }]));
     expect(await screen.findByRole('button', { name: /#2.*Queued/ })).toHaveAttribute('aria-pressed', 'true');
-    expect(await screen.findByText('Waiting for output...')).toBeInTheDocument();
+    expect(await screen.findByText('Waiting for output…')).toBeInTheDocument();
   });
 
   it('runs a suggested next experiment as a what-if', async () => {

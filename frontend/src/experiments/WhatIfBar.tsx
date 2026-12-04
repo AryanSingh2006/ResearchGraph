@@ -26,16 +26,17 @@ export default function WhatIfBar({ specs, base, preset, busy, error, onRun }: P
   };
 
   return (
-    <form noValidate onSubmit={submit} className="rounded-xl border border-accent/25 bg-accent-soft/60 p-3.5" aria-label="What if">
-      <p className="mb-3 flex items-center gap-1.5 text-sm font-semibold text-fg"><SparkleIcon size={15} className="text-accent-text" />What if...</p>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+    <form noValidate onSubmit={submit} className="rounded-xl border border-border bg-surface p-4" aria-label="What if">
+      <h2 className="flex items-center gap-2 text-title-sm text-fg"><SparkleIcon size={16} className="text-fg-subtle" />What if…</h2>
+      <p className="mt-1 text-body-sm text-fg-subtle">Change a value and run the same script again.</p>
+      <div className="mt-4 grid grid-cols-2 gap-x-3 gap-y-4 sm:grid-cols-3">
         {specs.map((s) => {
           const changed = s.name in changes;
           // "any" for decimals: with a fixed step the browser refuses values like 0.1 and blocks the submit
           const step = s.kind === 'INT' ? 1 : 'any';
           return (
-            <label key={s.name} className="text-xs">
-              <span className={`mb-1 block font-mono font-medium ${changed ? 'text-accent-text' : 'text-fg-muted'}`} title={s.description ?? undefined}>
+            <label key={s.name} className="min-w-0">
+              <span className={`mb-1.5 block truncate font-mono text-mono-sm ${changed ? 'text-accent-text' : 'text-fg-muted'}`} title={s.description ?? undefined}>
                 {s.name}{changed && ' *'}
               </span>
               <input
@@ -47,9 +48,9 @@ export default function WhatIfBar({ specs, base, preset, busy, error, onRun }: P
                 value={values[s.name] ?? ''}
                 onChange={(e) => setValues({ ...values, [s.name]: e.target.value })}
                 aria-invalid={!!errors[s.name] || undefined}
-                className={`${inputClass} h-8 tabular-nums ${changed ? 'border-accent/50' : ''}`}
+                className={`${inputClass} h-9 font-mono text-mono tabular-nums ${changed ? 'border-accent/50' : ''}`}
               />
-              <span className={`mt-1 block ${errors[s.name] ? 'text-danger-text' : 'text-fg-subtle'}`}>
+              <span className={`mt-1.5 block text-caption ${errors[s.name] ? 'text-error-text' : 'text-fg-subtle'}`}>
                 {errors[s.name] ?? `${s.min} to ${s.max}`}
               </span>
             </label>
@@ -57,12 +58,12 @@ export default function WhatIfBar({ specs, base, preset, busy, error, onRun }: P
         })}
       </div>
       <ErrorText error={error} />
-      <div className="mt-3 flex flex-wrap items-center gap-2">
+      <div className="mt-4 flex flex-wrap items-center gap-2">
         <Button type="submit" size="sm" disabled={busy || nothingChanged || Object.keys(errors).length > 0}>
-          {busy ? 'Starting...' : 'Run with these values'}
+          {busy ? 'Starting…' : 'Run with these values'}
         </Button>
         <Button variant="ghost" size="sm" onClick={() => setValues(initialValues(specs, base))}>Reset</Button>
-        <span className="text-xs text-fg-subtle">
+        <span className="text-caption text-fg-subtle">
           {nothingChanged ? 'Change a value to try it.' : 'Runs without a new approval, the script stays the same.'}
         </span>
       </div>

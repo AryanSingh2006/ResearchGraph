@@ -16,6 +16,16 @@ export function formatNumber(value: unknown, digits = 4): string {
   return Number.isInteger(value) ? String(value) : value.toFixed(digits).replace(/0+$/, '').replace(/\.$/, '');
 }
 
+/** "1 node", "4 nodes". */
+export function plural(count: number, word: string, many = `${word}s`): string {
+  return `${count} ${count === 1 ? word : many}`;
+}
+
+/** The name of the shortcut modifier key on this machine: Cmd on Apple devices, Ctrl elsewhere. */
+export function modKey(platform = typeof navigator !== 'undefined' ? navigator.platform : ''): string {
+  return /Mac|iPhone|iPad/.test(platform) ? 'Cmd' : 'Ctrl';
+}
+
 export function label(enumValue: string): string {
   const text = enumValue.toLowerCase().replace(/_/g, ' ');
   return text.charAt(0).toUpperCase() + text.slice(1);

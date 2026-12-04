@@ -8,13 +8,14 @@ import { Avatar, MenuItem, MenuPanel, useDismiss } from './ui';
 /** Top bar shared by every signed-in page: logo, breadcrumb, page actions, theme toggle and the user menu. */
 export default function AppHeader({ crumbs, children, below }: { crumbs?: ReactNode; children?: ReactNode; below?: ReactNode }) {
   return (
-    <header className="sticky top-0 z-30 border-b border-border bg-surface/85 backdrop-blur-md supports-[backdrop-filter]:bg-surface/75">
+    <header className="sticky top-0 z-30 border-b border-border bg-bg">
+      <SkipLink />
       <div className="flex h-14 items-center gap-2 px-3 sm:gap-3 sm:px-4">
         <Link to="/" className="flex shrink-0 items-center gap-2 rounded-lg pr-1 text-fg" aria-label="ResearchGraph home">
-          <LogoMark size={26} />
-          <span className={`text-[15px] font-semibold tracking-tight ${crumbs ? 'hidden lg:inline' : 'hidden sm:inline'}`}>ResearchGraph</span>
+          <LogoMark size={24} />
+          <span className={`text-title-sm text-fg ${crumbs ? 'hidden lg:inline' : 'hidden sm:inline'}`}>ResearchGraph</span>
         </Link>
-        {crumbs && <div className="flex min-w-0 items-center gap-1.5 text-sm">{crumbs}</div>}
+        {crumbs && <div className="flex min-w-0 items-center gap-1.5 text-body-sm">{crumbs}</div>}
         <div className="ml-auto flex min-w-0 items-center gap-1.5 sm:gap-2">
           {children}
           <span className="mx-0.5 hidden h-5 w-px bg-border sm:block" />
@@ -24,6 +25,16 @@ export default function AppHeader({ crumbs, children, below }: { crumbs?: ReactN
       </div>
       {below}
     </header>
+  );
+}
+
+/** First stop for the Tab key: jumps past the header to the page's <main id="main">. */
+export function SkipLink() {
+  return (
+    <a href="#main"
+      className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-2 focus:z-50 focus:rounded-md focus:bg-elevated focus:px-3 focus:py-2 focus:text-label focus:text-fg focus:shadow-float focus:outline-2 focus:outline-accent">
+      Skip to content
+    </a>
   );
 }
 
@@ -46,12 +57,12 @@ function UserMenu() {
           <div className="flex items-center gap-2.5 border-b border-border px-2.5 pb-2.5 pt-1.5">
             <Avatar name={name} className="h-8 w-8" />
             <div className="min-w-0">
-              <p className="truncate text-[13px] font-medium text-fg">{name}</p>
-              {user?.email && <p className="truncate text-xs text-fg-subtle">{user.email}</p>}
+              <p className="truncate text-label text-fg">{name}</p>
+              {user?.email && <p className="truncate text-caption text-fg-subtle">{user.email}</p>}
             </div>
           </div>
           <div className="pt-1">
-            <MenuItem icon={<LogoutIcon size={15} />} onClick={signOut}>Sign out</MenuItem>
+            <MenuItem icon={<LogoutIcon size={16} />} onClick={signOut}>Sign out</MenuItem>
           </div>
         </MenuPanel>
       )}

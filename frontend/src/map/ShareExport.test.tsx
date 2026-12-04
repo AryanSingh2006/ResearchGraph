@@ -137,12 +137,14 @@ describe('shared page', () => {
 
     expect(await screen.findByRole('heading', { name: 'Dropout study' })).toBeInTheDocument();
     expect(screen.getByText('Read-only')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Start a map' })).toHaveAttribute('href', '/register');
     expect(screen.getByText(/1 link$/)).toBeInTheDocument();
+    expect(screen.getByRole('list', { name: 'On this map' })).toHaveTextContent('2 papers');
 
     useUiStore.getState().openNode('a');
     const panel = await screen.findByRole('complementary', { name: 'Node details' });
     expect(within(panel).getByText('Less overfitting.')).toBeInTheDocument();
-    expect(within(panel).getByText('uses -> Moons dataset')).toBeInTheDocument();
+    expect(within(panel).getByRole('listitem')).toHaveTextContent('usesMoons dataset');
   });
 
   it('explains an expired or revoked link', async () => {
@@ -150,6 +152,8 @@ describe('shared page', () => {
       HttpResponse.json({ status: 404, message: 'Share link not found' }, { status: 404 })));
     renderShared();
     expect(await screen.findByText('This link does not work')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open ResearchGraph' })).toHaveAttribute('href', '/');
+    expect(screen.queryByText('Read-only')).not.toBeInTheDocument();
   });
 });
 

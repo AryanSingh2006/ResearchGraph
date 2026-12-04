@@ -13,9 +13,13 @@ vi.mock('@xyflow/react', () => ({
     internals: { positionAbsolute: id === 'a' ? { x: 0, y: 0 } : { x: 400, y: 0 } }, measured: { width: 200, height: 100 },
   }),
   Position: { Top: 'top', Right: 'right', Bottom: 'bottom', Left: 'left' },
+  useReactFlow: () => ({ getNodes: () => [] }),
+  useViewportStore: <T,>(select: (s: { transform: [number, number, number] }) => T) => select({ transform: [0, 0, 1] }),
 }));
 
-const { LinkEdge, borderPoint } = await import('./edges');
+const { LinkEdge, borderPoint, freeLabelPoint } = await import('./edges');
+const { levelOf } = await import('./zoom');
+const { edgeName, focusRules } = await import('./GraphView');
 const { useUiStore } = await import('../store/uiStore');
 
 function renderEdge(status: 'SUGGESTED' | 'ACCEPTED', canEdit = true, selected = false) {
@@ -44,12 +48,12 @@ describe('link edge', () => {
   it('shows the reason on tap and folds it again on a second tap, also on the reason itself', async () => {
     useUiStore.setState({ openEdgeId: null });
     renderEdge('SUGGESTED');
-    await userEvent.click(screen.getByText('suggested: supports'));
+    await userEvent.click(screen.getByRole('button', { name: 'Suggested: supports' }));
     expect(screen.getByText('Both are about dropout')).toBeInTheDocument();
     await userEvent.click(screen.getByText('Both are about dropout'));
     expect(screen.queryByText('Both are about dropout')).not.toBeInTheDocument();
-    await userEvent.click(screen.getByText('suggested: supports'));
-    await userEvent.click(screen.getByText('suggested: supports'));
+    await userEvent.click(screen.getByRole('button', { name: 'Suggested: supports' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Suggested: supports' }));
     expect(screen.queryByText('Both are about dropout')).not.toBeInTheDocument();
   });
 
@@ -101,5 +105,45 @@ describe('link edge', () => {
     renderEdge('ACCEPTED');
     renderEdge('ACCEPTED', false, true);
     expect(screen.queryByRole('button', { name: 'Delete link' })).not.toBeInTheDocument();
+  });
+
+  it('moves the label along the line until it no longer covers a node, and gives up when there is no room', () => {
+    const line: [{ x: number; y: number }, { x: number; y: number }, { x: number; y: number }, { x: number; y: number }] = [
+      { x: 0, y: 0 }, { x: 100, y: 0 }, { x: 200, y: 0 }, { x: 300, y: 0 },
+    ];
+    const size = { w: 40, h: 20 };
+    expect(freeLabelPoint(line, size, [])).toEqual({ x: 150, y: 0 });
+    // a node over the middle pushes the label towards one end
+    const moved = freeLabelPoint(line, size, [{ x: 120, y: -30, w: 60, h: 60 }])!;
+    expect(moved.x < 100 || moved.x > 200).toBe(true);
+    // the whole line under a node: no place for it
+    expect(freeLabelPoint(line, size, [{ x: -50, y: -50, w: 400, h: 100 }])).toBeNull();
+  });
+});
+
+describe('zoom levels and focus', () => {
+  it('shows full cards close up, titles in between and blocks far out', () => {
+    expect(levelOf(1)).toBe('near');
+    expect(levelOf(0.6)).toBe('near');
+    expect(levelOf(0.45)).toBe('mid');
+    expect(levelOf(0.2)).toBe('far');
+  });
+
+  it('lifts the focused node, its neighbours and the links between them', () => {
+    const css = focusRules('n1', { nodes: ['n2'], edges: ['e1'] });
+    expect(css).toContain('.react-flow__node[data-id="n1"]');
+    expect(css).toContain('.react-flow__node[data-id="n2"]');
+    expect(css).toContain('.react-flow__edge[data-id="e1"] .react-flow__edge-path');
+    expect(css).toContain('[data-edge-label="e1"]');
+    expect(focusRules('lonely', undefined)).not.toContain('react-flow__edge');
+  });
+});
+
+describe('edge name', () => {
+  it('reads a link as a sentence with the node titles', () => {
+    const titles = new Map([['a', 'Dropout paper'], ['b', 'Run 1 result']]);
+    expect(edgeName(edge('e', 'a', 'b', { type: 'PRODUCED', label: null }), titles)).toBe('Dropout paper produced Run 1 result');
+    expect(edgeName(edge('e', 'a', 'b', { type: 'RELATED_TO', label: null, status: 'SUGGESTED' }), titles))
+      .toBe('Dropout paper related to Run 1 result (suggested)');
   });
 });

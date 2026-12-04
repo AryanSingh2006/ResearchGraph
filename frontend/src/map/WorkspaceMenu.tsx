@@ -4,7 +4,7 @@ import { useCreateTopic } from '../api/map';
 import type { Workspace } from '../api/types';
 import { useUpdateSettings } from '../api/workspaces';
 import { DownloadIcon, FlaskIcon, MoreIcon, SendIcon, SettingsIcon, ShareIcon, TopicIcon } from '../components/icons';
-import { Button, ErrorText, Field, IconButton, Input, MenuItem, MenuPanel, Modal, useDismiss } from '../components/ui';
+import { Button, ErrorText, Field, IconButton, Input, MenuDivider, MenuItem, MenuLabel, MenuPanel, Modal, useDismiss } from '../components/ui';
 import { DEFAULT_TOPIC_COLOUR, TOPIC_PALETTE } from '../lib/format';
 import { toast } from '../store/toastStore';
 import { useUiStore } from '../store/uiStore';
@@ -29,8 +29,9 @@ export default function WorkspaceMenu({ workspace }: { workspace: Workspace }) {
       </IconButton>
       {open === 'menu' && (
         <MenuPanel>
+          {canEdit && <MenuLabel>Map</MenuLabel>}
           {canEdit && (
-            <MenuItem icon={<FlaskIcon size={15} />} onClick={() => {
+            <MenuItem icon={<FlaskIcon size={16} />} onClick={() => {
               setOpen(null);
               sample.mutate(undefined, {
                 onSuccess: (r) => {
@@ -41,12 +42,24 @@ export default function WorkspaceMenu({ workspace }: { workspace: Workspace }) {
               });
             }}>Load Dropout sample</MenuItem>
           )}
-          {canEdit && <MenuItem icon={<TopicIcon size={15} />} onClick={() => setOpen('topic')}>New topic</MenuItem>}
-          <MenuItem icon={<DownloadIcon size={15} />} onClick={() => setOpen('export')}>Export…</MenuItem>
-          {isOwner && <MenuItem icon={<ShareIcon size={15} />} onClick={() => setOpen('share')}>Share…</MenuItem>}
-          <MenuItem icon={<SendIcon size={15} />} onClick={() => setOpen('telegram')}>Telegram…</MenuItem>
-          {isOwner && <MenuItem icon={<SettingsIcon size={15} />} onClick={() => setOpen('settings')}>Workspace settings</MenuItem>}
-          {!canEdit && <p className="px-2.5 py-2 text-[13px] text-fg-subtle">You can view this workspace but not change it.</p>}
+          {canEdit && <MenuItem icon={<TopicIcon size={16} />} onClick={() => setOpen('topic')}>New topic</MenuItem>}
+          {canEdit && <MenuDivider />}
+          <MenuLabel>Share and export</MenuLabel>
+          {isOwner && <MenuItem icon={<ShareIcon size={16} />} onClick={() => setOpen('share')}>Share…</MenuItem>}
+          <MenuItem icon={<DownloadIcon size={16} />} onClick={() => setOpen('export')}>Export…</MenuItem>
+          <MenuItem icon={<SendIcon size={16} />} onClick={() => setOpen('telegram')}>Telegram…</MenuItem>
+          {isOwner && (
+            <>
+              <MenuDivider />
+              <MenuItem icon={<SettingsIcon size={16} />} onClick={() => setOpen('settings')}>Workspace settings</MenuItem>
+            </>
+          )}
+          {!canEdit && (
+            <>
+              <MenuDivider />
+              <p className="max-w-60 px-2.5 py-1.5 text-caption text-fg-subtle">You can view this workspace but not change it.</p>
+            </>
+          )}
         </MenuPanel>
       )}
       {open === 'settings' && <SettingsDialog workspace={workspace} onClose={() => setOpen(null)} />}
@@ -67,9 +80,9 @@ function SettingsDialog({ workspace, onClose }: { workspace: Workspace; onClose:
       <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-border p-3.5 transition-colors hover:bg-surface-2">
         <input type="checkbox" className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--rg-accent)]" checked={autoApply} disabled={update.isPending}
           onChange={(e) => update.mutate({ ...workspace.settings, autoApplyKnownFixes: e.target.checked })} />
-        <span className="text-sm">
+        <span className="text-body">
           <span className="font-medium text-fg">Apply known fixes without asking</span>
-          <span className="mt-0.5 block text-[13px] text-fg-subtle">
+          <span className="mt-0.5 block text-body-sm text-fg-subtle">
             When a run fails with an error the Fix Library has already fixed, the Debugger applies that fix and retries
             without waiting for approval. New fixes still wait.
           </span>
@@ -95,9 +108,9 @@ function TopicDialog({ wid, onClose }: { wid: string; onClose: () => void }) {
           },
         });
       }}>
-        <Field label="Name"><Input required maxLength={200} value={name} autoFocus onChange={(e) => setName(e.target.value)} /></Field>
+        <Field label="Name"><Input required maxLength={200} value={name} autoFocus={window.matchMedia?.('(min-width: 768px)').matches} onChange={(e) => setName(e.target.value)} /></Field>
         <div role="group" aria-labelledby="topic-colour">
-          <span id="topic-colour" className="mb-1.5 block text-[13px] font-medium text-fg">Colour</span>
+          <span id="topic-colour" className="mb-1.5 block text-label text-fg">Colour</span>
           <div className="flex flex-wrap items-center gap-2">
             {TOPIC_PALETTE.map((c) => (
               <button key={c.value} type="button" aria-label={c.name} title={c.name} aria-pressed={color === c.value}

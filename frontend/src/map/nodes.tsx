@@ -1,18 +1,22 @@
-import { Handle, type Node, type NodeProps, Position } from '@xyflow/react';
+import { Handle, type Node, type NodeProps, Position, useViewportStore, type ViewportStore } from '@xyflow/react';
+import { type CSSProperties, memo } from 'react';
 import type { NodeSummary, Tag } from '../api/types';
-import { label, NODE_COLORS } from '../lib/format';
+import { StarIcon } from '../components/icons';
+import TypeTile from '../components/TypeTile';
+import { label, NODE_COLORS, timeAgo } from '../lib/format';
 import { NODE_HEIGHT, NODE_WIDTH } from '../lib/layout';
+import { useZoomLevel } from './zoom';
 
 export type ResearchNodeData = { node: NodeSummary; tags: Tag[] };
 export type ResearchFlowNode = Node<ResearchNodeData, 'research'>;
 
+/** Importance 2 and up shows a small star; 0 and 1 show nothing, so most rows stay quiet. */
 export function Importance({ value }: { value: number }) {
-  if (value <= 0) return null;
+  if (value < 2) return null;
   return (
-    <span className="inline-flex items-end gap-[2px]" title={`Importance ${value} of 5`} aria-label={`Importance ${value} of 5`}>
-      {[1, 2, 3, 4, 5].map((i) => (
-        <span key={i} className={`w-[3px] rounded-full ${i <= value ? 'bg-accent' : 'bg-surface-3'}`} style={{ height: 4 + i * 1.5 }} />
-      ))}
+    <span className="inline-flex shrink-0 items-center gap-0.5 text-warning" title={`Importance ${value} of 5`}>
+      <StarIcon size={12} fill="currentColor" strokeWidth={1.4} />
+      <span className="sr-only">Importance {value} of 5</span>
     </span>
   );
 }
@@ -31,41 +35,70 @@ function Handles() {
   );
 }
 
-export function ResearchNode({ data, selected }: NodeProps<ResearchFlowNode>) {
+function hostOf(url: string | null): string | null {
+  if (!url) return null;
+  try {
+    return new URL(url).hostname.replace(/^www\./, '');
+  } catch {
+    return null;
+  }
+}
+
+function NodeCard({ data, selected, dragging }: NodeProps<ResearchFlowNode>) {
   const { node, tags } = data;
-  const color = NODE_COLORS[node.type] ?? NODE_COLORS.PAGE;
+  const level = useZoomLevel();
+  const colour = NODE_COLORS[node.type] ?? NODE_COLORS.PAGE;
+  const state = `${selected ? 'rg-card-selected' : ''} ${dragging ? 'rg-card-dragging' : ''}`;
+
+  if (level === 'far') {
+    // too small to read: a block in the type colour keeps the shape of the map, the topic names carry the words
+    return (
+      <div className={`rg-card rg-card-far ${state}`} aria-label={`${label(node.type)}: ${node.title}`}
+        style={{ width: NODE_WIDTH, height: NODE_HEIGHT, '--rg-type': colour } as CSSProperties}>
+        <Handles />
+      </div>
+    );
+  }
+
+  if (level === 'mid') {
+    return (
+      <div className={`rg-card flex items-start gap-3 p-3 ${state}`} title={node.title}
+        style={{ width: NODE_WIDTH, height: NODE_HEIGHT }}>
+        <Handles />
+        <TypeTile type={node.type} size={28} />
+        <p className="line-clamp-2 min-w-0 break-words text-[19px] font-medium leading-[1.25] tracking-[-0.01em] text-fg">{node.title}</p>
+      </div>
+    );
+  }
+
+  // the source says more than the time for a link; nodes without one show when they last changed
+  const meta = `${label(node.type)} · ${hostOf(node.url) ?? timeAgo(node.updatedAt)}`;
   return (
-    <div
-      className={`group relative overflow-hidden rounded-xl border bg-surface text-left transition-[box-shadow,border-color] duration-150 ${selected ? 'border-accent shadow-card ring-3 ring-ring' : 'border-border shadow-xs hover:border-border-strong hover:shadow-card'}`}
-      style={{ width: NODE_WIDTH, minHeight: NODE_HEIGHT }}
-    >
-      <span aria-hidden="true" className="absolute inset-y-0 left-0 w-[3px]" style={{ background: color }} />
+    <div className={`rg-card flex flex-col p-3 ${state}`} style={{ width: NODE_WIDTH, height: NODE_HEIGHT }}>
       <Handles />
-      <div className="py-2.5 pl-3.5 pr-3">
-        <div className="mb-1 flex items-center justify-between gap-2">
-          <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-fg-subtle">
-            <span className="h-1.5 w-1.5 rounded-full" style={{ background: color }} />
-            {label(node.type)}
-          </span>
-          <Importance value={node.importance} />
-        </div>
-        <p className="line-clamp-2 text-[13px] font-medium leading-snug text-fg">{node.title}</p>
-        {node.summary && <p className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-fg-subtle">{node.summary}</p>}
+      <div className="flex min-h-0 items-start gap-2.5">
+        <TypeTile type={node.type} />
+        <p className="line-clamp-2 min-w-0 break-words text-node-title text-fg" title={node.title}>{node.title}</p>
+      </div>
+      <div className="mt-auto flex items-center gap-1.5 pl-[34px] text-caption text-fg-subtle">
+        <span className="min-w-0 truncate">{meta}</span>
+        <Importance value={node.importance} />
         {tags.length > 0 && (
-          <div className="mt-2 flex flex-wrap gap-1">
-            {tags.slice(0, 4).map((t) => (
-              <span key={t.id} className="inline-flex items-center gap-1 rounded-md bg-surface-2 px-1.5 py-px text-[10px] text-fg-muted ring-1 ring-inset ring-border">
-                <span className="h-1.5 w-1.5 rounded-full" style={{ background: t.color ?? 'var(--rg-fg-faint)' }} />
-                {t.name}
-              </span>
-            ))}
-            {tags.length > 4 && <span className="px-1 text-[10px] text-fg-subtle">+{tags.length - 4}</span>}
-          </div>
+          <span className="ml-auto flex shrink-0 items-center gap-1">
+            <span className="inline-flex h-5 max-w-[84px] items-center gap-1 rounded bg-surface-3 px-1.5 text-fg-muted">
+              <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: tags[0]!.color ?? 'var(--rg-fg-faint)' }} />
+              <span className="truncate">{tags[0]!.name}</span>
+            </span>
+            {tags.length > 1 && <span className="text-micro tabular-nums" title={tags.slice(1).map((t) => t.name).join(', ')}>+{tags.length - 1}</span>}
+          </span>
         )}
       </div>
     </div>
   );
 }
+
+// React Flow hands every node new props while another node is dragged; the card only changes with its own data
+export const ResearchNode = memo(NodeCard, (a, b) => a.data === b.data && a.selected === b.selected && a.dragging === b.dragging);
 
 // topic colours are CSS variables, so transparency is mixed in rather than appended as hex alpha
 const mix = (colour: string, percent: number) => `color-mix(in srgb, ${colour} ${percent}%, transparent)`;
@@ -73,6 +106,7 @@ const mix = (colour: string, percent: number) => `color-mix(in srgb, ${colour} $
 export type TopicNodeData = {
   name: string;
   color: string;
+  count: number;
   width: number;
   height: number;
   /** A dragged node is over this frame and would join the topic. */
@@ -83,31 +117,38 @@ export type TopicNodeData = {
 };
 export type TopicFlowNode = Node<TopicNodeData, 'topic'>;
 
+// zoomed out, the topic name grows against the zoom so it stays about 13px on screen; it then sits above the frame,
+// where it does not cover the first row. Quarter steps keep re-renders rare (and there are only a few topics).
+const LABEL_FROM = 0.9;
+const labelScale = (s: ViewportStore) => {
+  const zoom = s.transform[2];
+  return zoom >= LABEL_FROM ? 1 : Math.round(Math.min(LABEL_FROM / zoom, 6) * 4) / 4;
+};
+
 /** Frame around a topic's nodes. Dragging the name moves the whole topic; a node dropped inside joins it. */
-export function TopicGroupNode({ data }: NodeProps<TopicFlowNode>) {
+function TopicFrame({ data }: NodeProps<TopicFlowNode>) {
   const { color, dropTarget, leaving } = data;
+  const scale = useViewportStore(labelScale);
   return (
-    <div
-      className={`rounded-2xl border transition-[background-color,border-color] duration-150 ${dropTarget ? 'border-solid' : 'border-dashed'}`}
-      style={{
-        width: data.width,
-        height: data.height,
-        borderColor: dropTarget ? color : leaving ? 'var(--rg-warning)' : mix(color, 40),
-        background: dropTarget ? mix(color, 12) : leaving ? 'transparent' : mix(color, 5),
-      }}
-    >
-      <span className={`topic-handle ml-3 mt-2 inline-flex items-center gap-1.5 rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${data.canEdit ? 'cursor-grab active:cursor-grabbing' : ''}`}
-        title={data.canEdit ? 'Drag to move the whole topic' : undefined}
-        style={{ color, background: mix(color, 10) }}>
-        <span className="h-1.5 w-1.5 rounded-full" style={{ background: color }} />
-        {data.name}
-      </span>
-      {leaving && (
-        <span className="ml-1.5 inline-flex items-center rounded-md px-1.5 py-0.5 text-[10px] font-medium text-warning animate-fade-in"
-          style={{ background: 'color-mix(in srgb, var(--rg-warning) 14%, transparent)' }}>
-          Drop to take out
+    <div className={`rg-topic relative ${dropTarget ? 'rg-topic-target' : leaving ? 'rg-topic-leaving' : ''}`}
+      style={{ width: data.width, height: data.height }}>
+      <div className={`flex items-center gap-2 ${scale === 1 ? 'px-4 pt-2.5' : 'absolute bottom-full left-0 origin-bottom-left px-1 pb-1.5'}`}
+        // never wider than its own frame, or neighbouring topic names run into each other when zoomed far out
+        style={scale === 1 ? undefined : { transform: `scale(${scale})`, maxWidth: data.width / scale }}>
+        <span className={`topic-handle inline-flex min-w-0 items-center gap-2 rounded-md py-0.5 ${data.canEdit ? 'cursor-grab active:cursor-grabbing' : ''}`}
+          title={data.canEdit ? 'Drag to move the whole topic' : undefined}>
+          <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full" style={{ background: color, boxShadow: `0 0 0 3px ${mix(color, 18)}` }} />
+          <span className="truncate text-label text-fg-muted">{data.name}</span>
+          <span className="text-caption tabular-nums text-fg-subtle">{data.count}</span>
         </span>
-      )}
+        {leaving && (
+          <span className="inline-flex h-5 items-center rounded-full bg-warning-soft px-2 text-micro text-warning-text animate-fade-in">
+            Drop to take out
+          </span>
+        )}
+      </div>
     </div>
   );
 }
+
+export const TopicGroupNode = memo(TopicFrame);

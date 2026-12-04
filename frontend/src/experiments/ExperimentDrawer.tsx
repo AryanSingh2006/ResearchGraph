@@ -5,6 +5,7 @@ import type { Json, RunSummary } from '../api/types';
 import { ApprovalCard } from '../agents/Approvals';
 import { StatusBadge } from '../agents/status';
 import { PlayIcon, RefreshIcon } from '../components/icons';
+import { ErrorState } from '../components/states';
 import { Badge, Button, ErrorText, Modal, SectionTitle, Skeleton, type Tone } from '../components/ui';
 import { formatNumber, label, timeAgo } from '../lib/format';
 import { useWorkspaceInfo } from '../lib/workspaceContext';
@@ -14,7 +15,7 @@ import ResultCharts from './ResultCharts';
 import RunDetail from './RunDetail';
 import WhatIfBar from './WhatIfBar';
 
-const outcomeTone: Record<string, Tone> = { FAILURE: 'danger', FIX: 'accent', SUCCESS: 'success' };
+const outcomeTone: Record<string, Tone> = { FAILURE: 'error', FIX: 'neutral', SUCCESS: 'success' };
 
 export default function ExperimentDrawer({ experimentId }: { experimentId: string }) {
   const { wid, canEdit } = useWorkspaceInfo();
@@ -51,34 +52,37 @@ export default function ExperimentDrawer({ experimentId }: { experimentId: strin
       {experiment.isLoading && (
         <div className="space-y-3"><Skeleton className="h-5 w-2/3" /><Skeleton className="h-24" /><Skeleton className="h-40" /></div>
       )}
-      <ErrorText error={experiment.error} />
+      {experiment.error && !x && (
+        <ErrorState error={experiment.error} onRetry={() => void experiment.refetch()} retrying={experiment.isFetching} />
+      )}
       {x && (
         <div className="space-y-6">
-          <div className="text-sm">
-            {x.question && <p className="text-[15px] leading-relaxed text-fg">{x.question}</p>}
-            <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-fg-subtle">
-              <Badge tone="accent">{template?.title ?? x.template ?? 'Own script'}</Badge>
-              <Badge tone="neutral">{x.runs.length} runs</Badge>
-              <span className="ml-1">Created {timeAgo(x.createdAt)}</span>
-            </div>
+          <header>
+            {x.question && <p className="max-w-[72ch] text-balance text-body text-fg [overflow-wrap:anywhere]">{x.question}</p>}
+            <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-caption text-fg-subtle">
+              <StatusBadge kind="run" status={latest?.status ?? 'PLANNING'} />
+              <span className="text-pretty">
+                {template?.title ?? x.template ?? 'Own script'} · {x.runs.length} run{x.runs.length === 1 ? '' : 's'} · Created {timeAgo(x.createdAt)}
+              </span>
+            </p>
             {x.plan && (
-              <details className="group mt-3 rounded-lg border border-border">
-                <summary className="cursor-pointer select-none px-3 py-2 text-xs font-medium text-fg-muted hover:text-fg">Plan</summary>
-                <p className="whitespace-pre-wrap border-t border-border bg-surface-2/60 px-3 py-2.5 text-xs leading-relaxed text-fg-muted">{x.plan}</p>
+              <details className="mt-4 rounded-lg border border-border">
+                <summary className="cursor-pointer select-none px-3 py-2 text-label text-fg-muted hover:text-fg">Plan</summary>
+                <p className="max-w-[72ch] whitespace-pre-wrap border-t border-border px-3 py-2.5 text-body-sm text-fg-muted">{x.plan}</p>
               </details>
             )}
             {x.runs.length === 0 && waiting.length === 0 && (
-              <p className="mt-3 flex items-center gap-2 rounded-lg bg-running-soft px-3 py-2 text-xs text-running-text">
-                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-current" />
+              <p className="mt-4 flex items-center gap-2 rounded-lg bg-running-soft px-3 py-2 text-body-sm text-running-text">
+                <span className="h-1.5 w-1.5 animate-status-pulse rounded-full bg-current" />
                 The Planner and EnvSetup are preparing the first run.
               </p>
             )}
-          </div>
+          </header>
 
           {waiting.length > 0 && (
             <section>
               <SectionTitle>Waiting for you</SectionTitle>
-              <ul className="space-y-2">{waiting.map((a) => <ApprovalCard key={a.id} action={a} />)}</ul>
+              <ul className="divide-y divide-border rounded-xl border border-border">{waiting.map((a) => <ApprovalCard key={a.id} action={a} />)}</ul>
             </section>
           )}
 
@@ -110,16 +114,16 @@ export default function ExperimentDrawer({ experimentId }: { experimentId: strin
           {hasSuccess && suggestions.data && suggestions.data.length > 0 && (
             <section>
               <SectionTitle>Suggested next experiments</SectionTitle>
-              <ul className="space-y-2">
+              <ul className="divide-y divide-border rounded-xl border border-border">
                 {suggestions.data.map((s, i) => (
-                  <li key={i} className="rounded-xl border border-border bg-surface p-3 text-sm shadow-xs">
-                    <p className="leading-relaxed text-fg">{s.reason}</p>
-                    <p className="mt-1 font-mono text-xs text-fg-subtle">
+                  <li key={i} className="px-4 py-3">
+                    <p className="max-w-[72ch] text-body-sm text-fg">{s.reason}</p>
+                    <p className="mt-1 font-mono text-mono-sm text-fg-subtle">
                       {Object.entries(s.changes).map(([k, v]) => `${k}=${formatNumber(v)}`).join(', ')}
                     </p>
                     {canEdit && template && (
-                      <div className="mt-2.5 flex gap-2">
-                        <Button variant="secondary" size="sm" disabled={whatIf.isPending} onClick={() => run(s.changes)}><PlayIcon size={12} />Run it</Button>
+                      <div className="mt-3 flex gap-2">
+                        <Button variant="secondary" size="sm" disabled={whatIf.isPending} onClick={() => run(s.changes)}><PlayIcon size={14} />Run it</Button>
                         <Button variant="ghost" size="sm" onClick={() => setPreset({ values: s.changes, n: (preset?.n ?? 0) + 1 })}>
                           Edit first
                         </Button>
@@ -134,15 +138,15 @@ export default function ExperimentDrawer({ experimentId }: { experimentId: strin
           {x.runs.length > 0 && (
             <section>
               <SectionTitle>Runs</SectionTitle>
-              <ol className="mb-3 flex flex-wrap gap-1.5">
+              <ol className="mb-3 flex flex-wrap gap-2">
                 {x.runs.map((r, i) => (
                   <li key={r.id}>
                     <button type="button" onClick={() => setSelectedRun(r.id)} aria-pressed={shownRun === r.id}
-                      className={`flex items-center gap-1.5 rounded-lg border px-2 py-1 text-xs transition-colors ${shownRun === r.id ? 'border-accent bg-accent-soft ring-2 ring-ring' : 'border-border bg-surface hover:border-border-strong'}`}>
-                      <span className="font-medium tabular-nums text-fg">#{i + 1}</span>
-                      <StatusBadge status={r.status} />
-                      {r.fixId && <span className="text-[10px] font-medium text-accent-text">fix</span>}
-                      {r.parentRunId && !r.fixId && <span className="text-[10px] text-fg-subtle">what-if</span>}
+                      className={`flex h-8 items-center gap-2 rounded-md border px-2.5 text-caption transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${shownRun === r.id ? 'border-accent bg-accent-soft' : 'border-border bg-surface hover:border-border-strong'}`}>
+                      <span className="font-mono text-mono-sm tabular-nums text-fg">#{i + 1}</span>
+                      <StatusBadge kind="run" status={r.status} />
+                      {r.fixId && <span className="text-fg-muted">fix</span>}
+                      {r.parentRunId && !r.fixId && <span className="text-fg-subtle">what-if</span>}
                     </button>
                   </li>
                 ))}
@@ -154,11 +158,11 @@ export default function ExperimentDrawer({ experimentId }: { experimentId: strin
           {entries.length > 0 && (
             <section>
               <SectionTitle>Memory</SectionTitle>
-              <ul className="divide-y divide-border rounded-xl border border-border text-xs">
+              <ul className="divide-y divide-border rounded-xl border border-border">
                 {entries.map((m) => (
-                  <li key={m.id} className="flex items-start gap-3 px-3 py-2">
-                    <Badge tone={outcomeTone[m.outcome] ?? 'success'} className="w-16 justify-center">{label(m.outcome)}</Badge>
-                    <span className="leading-relaxed text-fg-muted">{m.summary}</span>
+                  <li key={m.id} className="grid grid-cols-[4.5rem_minmax(0,1fr)] items-start gap-3 px-4 py-3">
+                    <Badge tone={outcomeTone[m.outcome] ?? 'success'} className="justify-center">{label(m.outcome)}</Badge>
+                    <span className="max-w-[72ch] break-words text-body-sm text-fg-muted">{m.summary}</span>
                   </li>
                 ))}
               </ul>

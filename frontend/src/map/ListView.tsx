@@ -1,10 +1,11 @@
-import { useMemo, useState } from 'react';
+import { type ReactNode, useMemo, useState } from 'react';
 import { type MapSnapshot, NODE_TYPES, type NodeSummary, type Tag } from '../api/types';
 import { ListIcon } from '../components/icons';
+import TypeTile from '../components/TypeTile';
 import { EmptyState, Select } from '../components/ui';
-import { Importance } from './nodes';
-import { label, NODE_COLORS, timeAgo } from '../lib/format';
+import { label, timeAgo } from '../lib/format';
 import { useUiStore } from '../store/uiStore';
+import { Importance } from './nodes';
 
 export type SortKey = 'updated' | 'title' | 'importance';
 
@@ -46,26 +47,34 @@ export default function ListView({ map, tags }: { map: MapSnapshot; tags: Tag[] 
 
   return (
     <div className="flex h-full flex-col">
-      <div className="grid shrink-0 grid-cols-2 gap-2 border-b border-border bg-surface px-3 py-2.5 md:flex md:flex-wrap md:items-center">
-        <Select aria-label="Filter by type" value={filter.type} onChange={set('type')} className="h-8! text-[13px] md:w-36">
-          <option value="">All types</option>
-          {NODE_TYPES.map((t) => <option key={t} value={t}>{label(t)}</option>)}
-        </Select>
-        <Select aria-label="Filter by topic" value={filter.topicId} onChange={set('topicId')} className="h-8! text-[13px] md:w-44">
-          <option value="">All topics</option>
-          <option value="none">No topic</option>
-          {map.topics.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-        </Select>
-        <Select aria-label="Filter by tag" value={filter.tagId} onChange={set('tagId')} className="h-8! text-[13px] md:w-36">
-          <option value="">All tags</option>
-          {tags.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-        </Select>
-        <Select aria-label="Sort" value={filter.sort} onChange={set('sort')} className="h-8! text-[13px] md:w-40">
-          <option value="updated">Recently changed</option>
-          <option value="title">Title</option>
-          <option value="importance">Importance</option>
-        </Select>
-        <p className="col-span-2 text-xs tabular-nums text-fg-subtle md:col-span-1 md:ml-auto">{rows.length} of {map.nodes.length} nodes</p>
+      <div className="grid shrink-0 grid-cols-2 gap-x-2 gap-y-2.5 border-b border-border bg-surface px-3 py-2.5 md:flex md:flex-wrap md:items-center md:gap-x-4">
+        <FilterField label="Type">
+          <Select value={filter.type} onChange={set('type')} className="h-11! text-body md:h-8! md:text-body-sm! md:w-36">
+            <option value="">All types</option>
+            {NODE_TYPES.map((t) => <option key={t} value={t}>{label(t)}</option>)}
+          </Select>
+        </FilterField>
+        <FilterField label="Topic">
+          <Select value={filter.topicId} onChange={set('topicId')} className="h-11! text-body md:h-8! md:text-body-sm! md:w-44">
+            <option value="">All topics</option>
+            <option value="none">No topic</option>
+            {map.topics.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+          </Select>
+        </FilterField>
+        <FilterField label="Tag">
+          <Select value={filter.tagId} onChange={set('tagId')} className="h-11! text-body md:h-8! md:text-body-sm! md:w-36">
+            <option value="">All tags</option>
+            {tags.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+          </Select>
+        </FilterField>
+        <FilterField label="Sort by">
+          <Select value={filter.sort} onChange={set('sort')} className="h-11! text-body md:h-8! md:text-body-sm! md:w-40">
+            <option value="updated">Recently changed</option>
+            <option value="title">Title</option>
+            <option value="importance">Importance</option>
+          </Select>
+        </FilterField>
+        <p className="col-span-2 text-caption tabular-nums text-fg-subtle md:col-span-1 md:ml-auto">{rows.length} of {map.nodes.length} nodes</p>
       </div>
       {rows.length === 0 ? (
         <EmptyState className="flex-1" icon={<ListIcon size={20} />} title={map.nodes.length ? 'No nodes match these filters' : 'The map is empty'}>
@@ -75,7 +84,6 @@ export default function ListView({ map, tags }: { map: MapSnapshot; tags: Tag[] 
         <ul className="grid flex-1 auto-rows-min gap-3 overflow-y-auto p-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
           {rows.map((n) => {
             const active = selection.includes(n.id);
-            const colour = NODE_COLORS[n.type] ?? NODE_COLORS.PAGE;
             return (
               <li key={n.id}>
                 <button
@@ -83,28 +91,27 @@ export default function ListView({ map, tags }: { map: MapSnapshot; tags: Tag[] 
                   aria-pressed={active}
                   // Ctrl / Cmd / Shift click picks several, as on the canvas
                   onClick={(e) => (e.ctrlKey || e.metaKey || e.shiftKey ? toggleSelected(n.id) : selectNode(n.id))}
-                  className={`relative h-full w-full overflow-hidden rounded-xl border bg-surface p-3.5 pl-4 text-left transition-all duration-150 ${active ? 'border-accent shadow-card ring-3 ring-ring' : 'border-border shadow-xs hover:-translate-y-px hover:border-border-strong hover:shadow-card'}`}
+                  className={`flex h-full w-full gap-3 rounded-xl border bg-surface p-3.5 text-left transition-[background-color,border-color,box-shadow] duration-150 ${active ? 'border-accent ring-3 ring-ring' : 'border-border hover:border-border-strong hover:bg-surface-2'}`}
                 >
-                  <span aria-hidden="true" className="absolute inset-y-0 left-0 w-[3px]" style={{ background: colour }} />
-                  <div className="flex items-center justify-between gap-2 text-[11px] text-fg-subtle">
-                    <span className="flex min-w-0 items-center gap-1.5">
-                      <span className="font-semibold uppercase tracking-[0.06em]">{label(n.type)}</span>
-                      {n.topicId && <span className="truncate">/ {topicName.get(n.topicId) ?? ''}</span>}
-                    </span>
-                    <span className="flex shrink-0 items-center gap-2"><Importance value={n.importance} />{timeAgo(n.updatedAt)}</span>
+                  <TypeTile type={n.type} />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-node-title text-fg">{n.title}</p>
+                    <p className="mt-1 flex items-center gap-1.5 text-caption text-fg-subtle">
+                      <span className="truncate">{[label(n.type), n.topicId && topicName.get(n.topicId), timeAgo(n.updatedAt)].filter(Boolean).join(' · ')}</span>
+                      <Importance value={n.importance} />
+                    </p>
+                    {n.summary && <p className="mt-2 line-clamp-2 text-body-sm text-fg-muted">{n.summary}</p>}
+                    {n.tagIds.length > 0 && (
+                      <div className="mt-2.5 flex flex-wrap gap-1">
+                        {n.tagIds.map((id) => tagById.get(id)).filter(Boolean).map((t) => (
+                          <span key={t!.id} className="inline-flex h-5 items-center gap-1 rounded-full bg-surface-2 px-2 text-micro text-fg-muted ring-1 ring-inset ring-border">
+                            <span className="h-1.5 w-1.5 rounded-full" style={{ background: t!.color ?? 'var(--rg-fg-faint)' }} />
+                            {t!.name}
+                          </span>
+                        ))}
+                      </div>
+                    )}
                   </div>
-                  <p className="mt-1.5 font-medium leading-snug text-fg">{n.title}</p>
-                  {n.summary && <p className="mt-1 line-clamp-2 text-[13px] leading-relaxed text-fg-subtle">{n.summary}</p>}
-                  {n.tagIds.length > 0 && (
-                    <div className="mt-2.5 flex flex-wrap gap-1">
-                      {n.tagIds.map((id) => tagById.get(id)).filter(Boolean).map((t) => (
-                        <span key={t!.id} className="inline-flex items-center gap-1 rounded-md bg-surface-2 px-1.5 py-px text-[11px] text-fg-muted ring-1 ring-inset ring-border">
-                          <span className="h-1.5 w-1.5 rounded-full" style={{ background: t!.color ?? 'var(--rg-fg-faint)' }} />
-                          {t!.name}
-                        </span>
-                      ))}
-                    </div>
-                  )}
                 </button>
               </li>
             );
@@ -112,5 +119,15 @@ export default function ListView({ map, tags }: { map: MapSnapshot; tags: Tag[] 
         </ul>
       )}
     </div>
+  );
+}
+
+/** A filter with its name shown beside it on wide screens and above it on phones. */
+function FilterField({ label: name, children }: { label: string; children: ReactNode }) {
+  return (
+    <label className="flex min-w-0 flex-col gap-1 md:flex-row md:items-center md:gap-2">
+      <span className="text-caption text-fg-subtle">{name}</span>
+      {children}
+    </label>
   );
 }

@@ -23,12 +23,12 @@ export default function TopicView({ map, tags }: { map: MapSnapshot; tags: Tag[]
   }
   return (
     <div className="flex h-full flex-col">
-      <div className="flex shrink-0 items-center gap-2.5 border-b border-border bg-surface px-3 py-2.5 text-sm">
-        <span className="text-[13px] font-medium text-fg-muted">Topic</span>
-        <Select aria-label="Topic" value={topicId} onChange={(e) => focusTopic(e.target.value)} className="h-8! max-w-xs text-[13px]">
+      <div className="flex shrink-0 items-center gap-2.5 border-b border-border bg-surface px-3 py-2.5 text-body">
+        <span className="text-label text-fg-muted">Topic</span>
+        <Select aria-label="Topic" value={topicId} onChange={(e) => focusTopic(e.target.value)} className="h-8! max-w-xs text-body-sm!">
           {map.topics.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
         </Select>
-        <span className="hidden text-xs text-fg-subtle sm:inline">{visible.size} nodes, linked ones included</span>
+        <span className="hidden text-caption text-fg-subtle sm:inline">{visible.size} nodes, linked ones included</span>
       </div>
       <div className="min-h-0 flex-1">
         <GraphView key={topicId} map={map} tags={tags} visible={visible} />

@@ -33,7 +33,16 @@ describe('list view', () => {
     expect(within(list).getAllByRole('listitem')).toHaveLength(1);
     await userEvent.click(within(list).getByText('Alpha data'));
     expect(useUiStore.getState().selectedNodeId).toBe('b');
-    await userEvent.selectOptions(screen.getByLabelText('Filter by tag'), '');
+    await userEvent.selectOptions(screen.getByLabelText('Tag'), '');
     expect(within(list).getAllByRole('listitem')).toHaveLength(3);
+  });
+
+  it('names every filter with a label you can see', () => {
+    renderApp(<ListView map={map} tags={[]} />);
+    for (const name of ['Type', 'Topic', 'Tag', 'Sort by']) {
+      const select = screen.getByRole('combobox', { name });
+      expect(select).not.toHaveAttribute('aria-label');
+      expect(select.closest('label')).toHaveTextContent(name);
+    }
   });
 });

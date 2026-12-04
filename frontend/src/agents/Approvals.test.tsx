@@ -41,7 +41,7 @@ describe('approvals', () => {
     renderApp(<Approvals />, { client: withQueue() });
     await userEvent.click(await screen.findByRole('button', { name: 'Approve' }));
     await waitFor(() => expect(calls).toEqual(['run/approve']));
-    expect(await screen.findByText('Nothing waits for approval.')).toBeInTheDocument();
+    expect(await screen.findByText('Nothing waiting for you')).toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent('Approved: run experiment');
   });
 
@@ -83,5 +83,13 @@ describe('approvals', () => {
     expect(packageList(['numpy'])).toEqual(['numpy']);
     expect(packageList({ numpy: '2.2.6' })).toEqual(['numpy 2.2.6']);
     expect(packageList(undefined)).toEqual([]);
+  });
+
+  it('does not claim nothing is waiting when the list failed to load', async () => {
+    server.use(mock.get(`${base}/actions`, () => HttpResponse.json({ status: 503, message: 'down' }, { status: 503 })));
+    renderApp(<Approvals />);
+    expect(await screen.findByRole('alert')).toHaveTextContent("Can't reach the server");
+    expect(screen.queryByText('Nothing waiting for you')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
   });
 });

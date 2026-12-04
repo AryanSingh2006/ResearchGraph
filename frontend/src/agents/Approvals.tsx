@@ -3,8 +3,11 @@ import { useActions, useApprove, useRedirect, useReject } from '../api/agents';
 import type { Action, Json } from '../api/types';
 import { CheckIcon, CloseIcon, ShieldCheckIcon } from '../components/icons';
 import { Avatar, Button, EmptyState, ErrorText, Field, Modal, TextArea } from '../components/ui';
-import { ListSkeleton } from './Feed';
+import { withoutAgentPrefix } from './Feed';
+import { ErrorState, LoadingRows } from '../components/states';
+import { StatusBadge } from './status';
 import { formatNumber, label, timeAgo } from '../lib/format';
+import { useArrivals } from '../lib/motion';
 import { useWorkspaceInfo } from '../lib/workspaceContext';
 import { toast } from '../store/toastStore';
 
@@ -12,55 +15,62 @@ export default function Approvals() {
   const { wid } = useWorkspaceInfo();
   const actions = useActions(wid);
   const waiting = actions.data?.filter((a) => a.status === 'WAITING_APPROVAL') ?? [];
-  if (actions.isLoading) return <ListSkeleton rows={2} />;
+  const fresh = useArrivals(actions.data && waiting.map((a) => a.id));
+  if (actions.isLoading) return <LoadingRows rows={2} label="Loading approvals" />;
+  // without the list we cannot say that nothing is waiting
+  if (actions.error && !actions.data) {
+    return <ErrorState error={actions.error} onRetry={() => void actions.refetch()} retrying={actions.isFetching} />;
+  }
   if (waiting.length === 0) {
     return (
-      <EmptyState icon={<ShieldCheckIcon size={20} />} title="All clear">
-        <p>Nothing waits for approval.</p>
+      <EmptyState icon={<ShieldCheckIcon size={20} />} title="Nothing waiting for you">
+        Agents ask here before anything with side effects, like running a script or installing a package.
       </EmptyState>
     );
   }
   return (
-    <ul className="space-y-3 p-3">
-      {waiting.map((a) => <ApprovalCard key={a.id} action={a} />)}
+    <ul className="divide-y divide-border">
+      {waiting.map((a) => <ApprovalCard key={a.id} action={a} fresh={fresh.has(a.id)} />)}
     </ul>
   );
 }
 
-export function ApprovalCard({ action }: { action: Action }) {
+export function ApprovalCard({ action, fresh = false }: { action: Action; fresh?: boolean }) {
   const { wid, canEdit } = useWorkspaceInfo();
+  const agentName = action.agentName?.trim() || 'Unknown agent';
   const approve = useApprove(wid);
   const reject = useReject(wid);
   const [redirecting, setRedirecting] = useState(false);
   const busy = approve.isPending || reject.isPending;
   return (
-    <li className="relative overflow-hidden rounded-xl border border-warning-border bg-surface p-3.5 text-sm shadow-xs">
-      <span aria-hidden="true" className="absolute inset-y-0 left-0 w-[3px] bg-warning" />
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-warning">Needs approval</p>
-          <p className="mt-0.5 font-medium text-fg">{label(action.taskType)}</p>
+    <li className={`flex gap-3 px-4 py-3 ${fresh ? 'animate-arrive' : ''}`}>
+      <Avatar name={agentName} />
+      <div className="min-w-0 flex-1">
+        <div className="flex h-7 items-center justify-between gap-2">
+          <span className="flex min-w-0 items-center gap-2">
+            <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-warning" />
+            <span className="truncate text-label text-fg" title={agentName}>{agentName}</span>
+          </span>
+          <StatusBadge kind="action" status="WAITING_APPROVAL" />
         </div>
-        <span className="flex shrink-0 items-center gap-1.5 text-xs text-fg-subtle">
-          <Avatar name={action.agentName} className="h-5 w-5 text-[9px]" />
-          {action.agentName} · {timeAgo(action.createdAt)}
-        </span>
+        <p className="text-node-title text-fg">{label(action.taskType)}</p>
+        {action.summary && <p className="mt-0.5 text-body-sm text-fg-muted [overflow-wrap:anywhere]">{withoutAgentPrefix(action.summary, agentName)}</p>}
+        {action.createdAt && <p className="mt-1 text-caption text-fg-subtle">Asked {timeAgo(action.createdAt)}</p>}
+        <div className="mt-3"><PayloadPreview payload={action.payload ?? {}} /></div>
+        {action.redirected && <p className="mt-2 text-caption text-warning-text [overflow-wrap:anywhere]">Redirected: {String(action.payload?.instructions ?? '')}</p>}
+        {canEdit ? (
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Button size="sm" disabled={busy} onClick={() => approve.mutate(action.id, { onSuccess: () => toast.success(`Approved: ${label(action.taskType).toLowerCase()}`) })}><CheckIcon size={14} />Approve</Button>
+            <Button size="sm" variant="secondary" disabled={busy} onClick={() => setRedirecting(true)}>Redirect</Button>
+            <Button size="sm" variant="ghost" className="hover:bg-error-soft! hover:text-error-text!" disabled={busy}
+              onClick={() => reject.mutate(action.id, { onSuccess: () => toast.info(`Rejected: ${label(action.taskType).toLowerCase()}`) })}><CloseIcon size={14} />Reject</Button>
+          </div>
+        ) : (
+          <p className="mt-3 text-caption text-fg-subtle">An editor or the owner decides on this.</p>
+        )}
+        <ErrorText error={approve.error ?? reject.error} />
+        {redirecting && <RedirectDialog action={action} onClose={() => setRedirecting(false)} />}
       </div>
-      <p className="mb-2.5 mt-1.5 leading-relaxed text-fg-muted">{action.summary}</p>
-      <PayloadPreview payload={action.payload ?? {}} />
-      {action.redirected && <p className="mt-2 text-xs text-warning">Redirected: {String(action.payload?.instructions ?? '')}</p>}
-      {canEdit ? (
-        <div className="mt-3.5 flex flex-wrap gap-2">
-          <Button size="sm" disabled={busy} onClick={() => approve.mutate(action.id, { onSuccess: () => toast.success(`Approved: ${label(action.taskType).toLowerCase()}`) })}><CheckIcon size={14} />Approve</Button>
-          <Button size="sm" variant="secondary" disabled={busy} onClick={() => setRedirecting(true)}>Redirect</Button>
-          <Button size="sm" variant="ghost" className="hover:bg-danger-soft! hover:text-danger-text!" disabled={busy}
-            onClick={() => reject.mutate(action.id, { onSuccess: () => toast.info(`Rejected: ${label(action.taskType).toLowerCase()}`) })}><CloseIcon size={14} />Reject</Button>
-        </div>
-      ) : (
-        <p className="mt-3 text-xs text-fg-subtle">An editor or the owner decides on this.</p>
-      )}
-      <ErrorText error={approve.error ?? reject.error} />
-      {redirecting && <RedirectDialog action={action} onClose={() => setRedirecting(false)} />}
     </li>
   );
 }
@@ -73,10 +83,10 @@ function PayloadPreview({ payload }: { payload: Json }) {
   const proposal = payload.proposal as Json | undefined;
   const fix = typeof payload.fix === 'string' ? payload.fix : (proposal?.description as string | undefined);
   return (
-    <div className="space-y-1.5 rounded-lg bg-surface-2 p-2.5 text-xs text-fg-muted">
+    <div className="space-y-1.5 rounded-lg bg-surface-2 p-3 text-caption text-fg-muted [overflow-wrap:anywhere]">
       {typeof payload.errorClass === 'string' && (
         <p><span className="font-medium text-fg">Error: </span>{label(payload.errorClass)}
-          {typeof payload.error === 'string' && <span className="block truncate font-mono text-danger-text">{payload.error}</span>}</p>
+          {typeof payload.error === 'string' && <span className="block truncate font-mono text-mono-sm text-error-text">{payload.error}</span>}</p>
       )}
       {fix && <p><span className="font-medium text-fg">Fix: </span>{fix}{payload.knownFixId ? ' (from the Fix Library)' : ''}</p>}
       {params && Object.keys(params).length > 0 && (
@@ -87,12 +97,12 @@ function PayloadPreview({ payload }: { payload: Json }) {
       {script && (
         <details>
           <summary className="cursor-pointer font-medium text-accent-text hover:underline">Script ({script.split(/\r?\n/).length} lines)</summary>
-          <pre className="mt-1.5 max-h-64 overflow-auto rounded-md bg-code-bg p-2.5 font-mono text-[11px] leading-relaxed text-code-fg">{script}</pre>
+          <pre className="mt-1.5 max-h-64 overflow-auto whitespace-pre-wrap rounded-md bg-code-bg p-3 font-mono text-mono-sm text-code-fg">{script}</pre>
         </details>
       )}
       <details>
         <summary className="cursor-pointer text-fg-subtle hover:text-fg">Full payload</summary>
-        <pre className="mt-1.5 max-h-48 overflow-auto rounded-md border border-border bg-surface p-2.5 font-mono text-[11px] leading-relaxed">{JSON.stringify(payload, null, 2)}</pre>
+        <pre className="mt-1.5 max-h-48 overflow-auto whitespace-pre-wrap rounded-md bg-code-bg p-3 font-mono text-mono-sm text-code-fg">{JSON.stringify(payload, null, 2)}</pre>
       </details>
     </div>
   );
@@ -141,7 +151,7 @@ export function RedirectDialog({ action, onClose }: { action: Action; onClose: (
             placeholder="For example: use less dropout" />
         </Field>
         <Field label="Payload changes (JSON)" error={jsonError ?? undefined}>
-          <TextArea rows={6} className="font-mono text-xs" aria-invalid={!!jsonError || undefined} value={payloadText} onChange={(e) => setPayloadText(e.target.value)} />
+          <TextArea rows={6} className="font-mono text-mono-sm" aria-invalid={!!jsonError || undefined} value={payloadText} onChange={(e) => setPayloadText(e.target.value)} />
         </Field>
         <ErrorText error={redirect.error} />
         <div className="flex justify-end gap-2">

@@ -39,7 +39,7 @@ describe('run detail', () => {
     serve(runDetail('r1', { status: 'RUNNING', logs: 'stored log is ignored while live' }));
     renderApp(<RunDetail runId="r1" />);
     expect(await screen.findByText('Live log')).toBeInTheDocument();
-    expect(screen.getByLabelText('Run log')).toHaveTextContent('Waiting for output...');
+    expect(screen.getByLabelText('Run log')).toHaveTextContent('Waiting for output…');
 
     const handler = socket.handlers.get(`/topic/workspaces/${WID}/runs/r1/log`);
     expect(handler).toBeDefined();

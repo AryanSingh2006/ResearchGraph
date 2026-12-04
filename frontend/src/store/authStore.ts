@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import type { TokenResponse, User } from '../api/types';
 
-const REFRESH_KEY = 'rg.refreshToken';
+export const REFRESH_KEY = 'rg.refreshToken';
 const USER_KEY = 'rg.user';
 
 interface AuthState {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatNumber, label, NODE_COLORS, timeAgo, TOPIC_PALETTE, topicColour } from './format';
+import { formatNumber, label, modKey, NODE_COLORS, plural, timeAgo, TOPIC_PALETTE, topicColour } from './format';
 
 describe('timeAgo', () => {
   const now = Date.parse('2026-12-04T12:00:00Z');
@@ -79,5 +79,19 @@ describe('topic colours', () => {
     expect(topicColour(null)).toBe('var(--rg-node-page)');
     expect(topicColour(undefined)).toBe('var(--rg-node-page)');
     expect(topicColour('#123456')).toBe('#123456');
+  });
+});
+
+describe('plural and modKey', () => {
+  it('uses the singular only for one', () => {
+    expect(plural(1, 'node')).toBe('1 node');
+    expect(plural(0, 'node')).toBe('0 nodes');
+    expect(plural(4, 'topic')).toBe('4 topics');
+  });
+
+  it('names Cmd on Apple devices and Ctrl elsewhere', () => {
+    expect(modKey('MacIntel')).toBe('Cmd');
+    expect(modKey('iPhone')).toBe('Cmd');
+    expect(modKey('Win32')).toBe('Ctrl');
   });
 });

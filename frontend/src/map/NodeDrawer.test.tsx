@@ -21,6 +21,10 @@ function serve(detail: NodeDetail, actions: Action[] = []) {
     mock.all(`${base}/*`, async ({ request }) => {
       const body = request.method === 'GET' || request.method === 'DELETE' ? null : await request.json();
       requests.push({ method: request.method, path: new URL(request.url).pathname.replace(base, ''), body });
+      if (request.method === 'PATCH') {
+        // a saved change gives the node a new updatedAt, as the server does
+        current = { ...current, ...(body as object), updatedAt: new Date(Date.parse(current.updatedAt) + 1000).toISOString() };
+      }
       if (request.url.endsWith('/notes')) {
         current = { ...current, notes: [...current.notes, { id: 'note1', nodeId: 'n1', authorId: 'u1', kind: 'NOTE',
           body: (body as { body: string }).body, quote: null, createdAt: current.createdAt, updatedAt: current.createdAt }] };
@@ -75,6 +79,33 @@ describe('node drawer', () => {
     expect(useUiStore.getState().openNodeId).toBe('n1');
     await userEvent.click(screen.getByText('board'));
     expect(useUiStore.getState().openNodeId).toBeNull();
+  });
+
+  it('stays open on a press outside while there are unsaved edits, and closes again once they are cancelled', async () => {
+    serve(nodeDetail('n1', { title: 'Dropout paper' }));
+    useUiStore.getState().selectNode('n1');
+    renderApp(
+      <>
+        <div>board</div>
+        <NodeDrawer nodeId="n1" topics={[]} />
+      </>,
+    );
+    await userEvent.type(await screen.findByDisplayValue('Dropout paper'), ' (2014)');
+    await userEvent.click(screen.getByText('board'));
+    expect(useUiStore.getState().openNodeId).toBe('n1');
+    expect(screen.getByDisplayValue('Dropout paper (2014)')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await userEvent.click(screen.getByText('board'));
+    expect(useUiStore.getState().openNodeId).toBeNull();
+  });
+
+  it('keeps a title edit when the topic is changed', async () => {
+    serve(nodeDetail('n1', { title: 'Dropout paper', topicId: 'a' }));
+    renderApp(<NodeDrawer nodeId="n1" topics={[topic('a', 'Regularisation'), topic('b', 'Datasets')]} />);
+    await userEvent.type(await screen.findByDisplayValue('Dropout paper'), ' (2014)');
+    await userEvent.selectOptions(screen.getByLabelText('Topic'), 'b');
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.getByDisplayValue('Dropout paper (2014)')).toBeInTheDocument();
   });
 
   it('deletes the node straight away and closes the drawer', async () => {

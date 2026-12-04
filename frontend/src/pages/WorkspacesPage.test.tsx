@@ -65,7 +65,7 @@ describe('workspaces page', () => {
     const requests = serve([]);
     renderApp(<WorkspacesPage />);
     await screen.findByText('No workspaces yet');
-    const create = screen.getByRole('button', { name: 'Create' });
+    const create = screen.getByRole('button', { name: 'Create workspace' });
     expect(create).toBeDisabled();
     await userEvent.type(screen.getByLabelText('Name'), '  Dropout study ');
     await userEvent.click(create);
@@ -80,21 +80,24 @@ describe('workspaces page', () => {
       HttpResponse.json({ status: 400, message: 'Name is too long' }, { status: 400 })));
     renderApp(<WorkspacesPage />);
     await userEvent.type(screen.getByLabelText('Name'), 'x');
-    await userEvent.click(screen.getByRole('button', { name: 'Create' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Create workspace' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Name is too long');
     expect(screen.getByLabelText('Name')).toHaveValue('x');
   });
 
-  it('deletes a workspace only after confirming', async () => {
+  it('deletes a workspace only after confirming in a dialog', async () => {
     const requests = serve([workspace('w1', { name: 'Dropout study' })]);
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
     renderApp(<WorkspacesPage />);
     const remove = await screen.findByRole('button', { name: 'Delete Dropout study' });
     await userEvent.click(remove);
+    await userEvent.click(within(screen.getByRole('dialog', { name: 'Delete workspace?' })).getByRole('button', { name: 'Keep it' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(requests).toEqual([]);
+    // focus goes back to the button that opened the dialog
+    expect(remove).toHaveFocus();
     await userEvent.click(remove);
+    await userEvent.click(within(screen.getByRole('dialog', { name: 'Delete workspace?' })).getByRole('button', { name: 'Delete workspace' }));
     await waitFor(() => expect(requests).toEqual([{ method: 'DELETE', path: '/workspaces/w1', body: null }]));
-    expect(confirm).toHaveBeenCalledTimes(2);
     expect(await screen.findByText('No workspaces yet')).toBeInTheDocument();
   });
 });

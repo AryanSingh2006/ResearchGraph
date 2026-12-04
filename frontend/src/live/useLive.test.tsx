@@ -6,7 +6,7 @@ import { keys } from '../api/keys';
 import type { Action, FeedMessage } from '../api/types';
 import { action, agent, WID } from '../test/fixtures';
 import { testQueryClient } from '../test/render';
-import { useLiveFeed, useRunLog } from './useLive';
+import { CONNECT_GRACE_MS, useLiveFeed, useRunLog } from './useLive';
 
 const socket = vi.hoisted(() => ({
   handlers: new Map<string, (m: FeedMessage) => void>(),
@@ -52,9 +52,52 @@ describe('useLiveFeed', () => {
     const { hook } = setup();
     expect([...socket.handlers.keys()].sort()).toEqual(
       ['actions', 'agents', 'map', 'runs'].map(topic));
-    expect(hook.result.current).toBe(false);
+    expect(hook.result.current.state).toBe('connecting');
     act(() => socket.status!(true));
-    expect(hook.result.current).toBe(true);
+    expect(hook.result.current.state).toBe('live');
+  });
+
+  it('says offline once a live socket drops, and notes when updates stopped', () => {
+    const { hook } = setup();
+    act(() => socket.status!(true));
+    act(() => socket.status!(false));
+    expect(hook.result.current.state).toBe('offline');
+    expect(hook.result.current.lastUpdateAt).toEqual(expect.any(Number));
+  });
+
+  it('gives up on "connecting" after the grace period', () => {
+    vi.useFakeTimers();
+    try {
+      const { hook } = setup();
+      act(() => vi.advanceTimersByTime(CONNECT_GRACE_MS));
+      expect(hook.result.current.state).toBe('offline');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('follows the browser going offline and back', () => {
+    const { hook } = setup();
+    act(() => socket.status!(true));
+    const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    act(() => { window.dispatchEvent(new Event('offline')); });
+    expect(hook.result.current).toMatchObject({ state: 'offline', browserOffline: true });
+    onLine.mockReturnValue(true);
+    act(() => { window.dispatchEvent(new Event('online')); });
+    expect(hook.result.current).toMatchObject({ state: 'live', browserOffline: false });
+    onLine.mockRestore();
+  });
+
+  it('reloads the workspace data after a reconnect, since messages were missed', () => {
+    const { client } = setup();
+    act(() => socket.status!(true));
+    client.setQueryData(keys.actions(WID), []);
+    client.setQueryData(keys.agents(WID), []);
+    act(() => socket.status!(false));
+    expect(client.getQueryState(keys.actions(WID))?.isInvalidated).toBe(false);
+    act(() => socket.status!(true));
+    expect(client.getQueryState(keys.actions(WID))?.isInvalidated).toBe(true);
+    expect(client.getQueryState(keys.agents(WID))?.isInvalidated).toBe(true);
   });
 
   it('writes action and agent updates into the cache', () => {

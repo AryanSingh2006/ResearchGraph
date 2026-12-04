@@ -28,6 +28,8 @@ const queryClient = new QueryClient({
       refetchOnWindowFocus: false,
       // 4xx answers will not change on a retry
       retry: (count, error) => !(error instanceof ApiError && error.status >= 400 && error.status < 500) && count < 2,
+      // a failed list keeps its error and Try again when its tab is reopened, instead of three more seconds of skeleton
+      retryOnMount: false,
     },
   },
 });

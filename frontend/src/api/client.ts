@@ -1,5 +1,5 @@
 import axios, { AxiosError, type AxiosRequestConfig } from 'axios';
-import { useAuthStore } from '../store/authStore';
+import { REFRESH_KEY, useAuthStore } from '../store/authStore';
 import type { ErrorBody, TokenResponse } from './types';
 
 export const BASE_URL = '/api/v1';
@@ -33,11 +33,29 @@ http.interceptors.request.use(async (config) => {
 
 let refreshing: Promise<string> | null = null;
 
-/** Swaps the refresh token for a new pair. Parallel callers share one request, because the old token works once. */
+/** The newest refresh token: another tab may have swapped it since this one loaded, and the old one is spent. */
+function currentRefreshToken(): string | null {
+  try {
+    return localStorage.getItem(REFRESH_KEY) ?? useAuthStore.getState().refreshToken;
+  } catch {
+    return useAuthStore.getState().refreshToken;
+  }
+}
+
+/** Runs one refresh at a time across all open tabs, where the browser supports it. */
+function acrossTabs<T>(work: () => Promise<T>): Promise<T> {
+  const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined;
+  return locks ? (locks.request('rg-refresh', work) as Promise<T>) : work();
+}
+
+/**
+ * Swaps the refresh token for a new pair. Parallel callers share one request, and tabs take turns, because the old
+ * token works once: two tabs refreshing with the same token at the same time would sign one of them out.
+ */
 export function refreshAccessToken(): Promise<string> {
   if (!refreshing) {
-    const refreshToken = useAuthStore.getState().refreshToken;
-    refreshing = (async () => {
+    refreshing = acrossTabs(async () => {
+      const refreshToken = currentRefreshToken();
       if (!refreshToken) {
         throw new ApiError('Not signed in', 401);
       }
@@ -49,7 +67,7 @@ export function refreshAccessToken(): Promise<string> {
         useAuthStore.getState().signOut();
         throw toApiError(error);
       }
-    })().finally(() => {
+    }).finally(() => {
       refreshing = null;
     });
   }

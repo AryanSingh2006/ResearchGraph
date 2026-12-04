@@ -5,8 +5,9 @@ import {
 } from '../api/map';
 import type { MapSnapshot, NodeSummary, TaskType } from '../api/types';
 import { CloseIcon, GroupIcon, LinkIcon, SparkleIcon, TagIcon, TrashIcon } from '../components/icons';
+import TypeTile from '../components/TypeTile';
 import { Button, ErrorText, IconButton, Input, Modal, SectionTitle, Select } from '../components/ui';
-import { label, NODE_COLORS } from '../lib/format';
+import { label } from '../lib/format';
 import { useMediaQuery } from '../lib/useMediaQuery';
 import { useWorkspaceInfo } from '../lib/workspaceContext';
 import { toast } from '../store/toastStore';
@@ -32,7 +33,7 @@ export default function SelectionPanel({ ids, map }: { ids: string[]; map: MapSn
     <aside aria-label="Selected nodes"
       className="absolute bottom-0 right-0 top-0 z-30 flex w-[360px] max-w-full flex-col border-l border-border bg-elevated shadow-pop animate-slide-in-right">
       <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
-        <span className="text-sm font-semibold text-fg">{title}</span>
+        <span className="text-title-sm text-fg">{title}</span>
         <IconButton size="sm" aria-label="Clear selection" title="Clear selection (Esc)" onClick={clear}><CloseIcon /></IconButton>
       </div>
       <div className="flex-1 overflow-y-auto px-4 py-4">{body}</div>
@@ -49,12 +50,12 @@ function SelectionBody({ nodes, map }: { nodes: NodeSummary[]; map: MapSnapshot 
         <ul className="space-y-1" aria-label="Selected">
           {nodes.map((n) => (
             <li key={n.id} className="group flex items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-surface-2">
-              <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: NODE_COLORS[n.type] }} />
-              <button type="button" className="min-w-0 flex-1 truncate text-left text-sm text-fg hover:underline"
+              <TypeTile type={n.type} size={20} />
+              <button type="button" className="min-w-0 flex-1 truncate text-left text-body text-fg hover:underline"
                 title="Open only this node" onClick={() => useUiStore.getState().selectNode(n.id)}>{n.title}</button>
               <button type="button" aria-label={`Unselect ${n.title}`} title="Take out of the selection"
                 className="shrink-0 text-fg-faint opacity-0 transition-opacity hover:text-fg group-hover:opacity-100 focus:opacity-100"
-                onClick={() => useUiStore.getState().toggleSelected(n.id)}><CloseIcon size={13} /></button>
+                onClick={() => useUiStore.getState().toggleSelected(n.id)}><CloseIcon size={14} /></button>
             </li>
           ))}
         </ul>
@@ -69,7 +70,7 @@ function SelectionBody({ nodes, map }: { nodes: NodeSummary[]; map: MapSnapshot 
           <DeleteSection ids={ids} />
         </>
       ) : (
-        <p className="text-xs text-fg-subtle">Editors and the owner can group, link, tag or delete these nodes.</p>
+        <p className="text-caption text-fg-subtle">Editors and the owner can group, link, tag or delete these nodes.</p>
       )}
     </div>
   );
@@ -104,7 +105,7 @@ function TopicSection({ nodes, map }: { nodes: NodeSummary[]; map: MapSnapshot }
       <form className="space-y-2" onSubmit={group}>
         <Select aria-label="Topic for the selected nodes" value={choice} onChange={(e) => setChoice(e.target.value)}>
           {map.topics.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-          <option value={NEW_TOPIC}>New topic...</option>
+          <option value={NEW_TOPIC}>New topic…</option>
         </Select>
         {choice === NEW_TOPIC && (
           <Input aria-label="New topic name" placeholder="Topic name" maxLength={120} value={name}
@@ -144,7 +145,7 @@ function LinkSection({ nodes, map }: { nodes: NodeSummary[]; map: MapSnapshot })
       {links.length > 0 ? (
         <ul className="space-y-1" aria-label="Links between them">
           {links.map((e) => (
-            <li key={e.id} className="flex items-center gap-2 rounded-lg bg-surface-2 px-2.5 py-1.5 text-xs">
+            <li key={e.id} className="flex items-center gap-2 rounded-lg bg-surface-2 px-2.5 py-1.5 text-caption">
               <span className="min-w-0 flex-1 truncate text-fg-muted">
                 {e.status === 'SUGGESTED' && <span className="text-warning">suggested: </span>}
                 {e.label || label(e.type)}
@@ -152,7 +153,7 @@ function LinkSection({ nodes, map }: { nodes: NodeSummary[]; map: MapSnapshot })
               </span>
               <Button variant="ghost" size="xs" loading={remove.isPending} aria-label={`Delete link ${e.label || label(e.type)}`}
                 onClick={() => remove.mutate({ nodeIds: [], edgeIds: [e.id] })}>
-                <TrashIcon size={13} />Delete
+                <TrashIcon size={14} />Delete
               </Button>
             </li>
           ))}
@@ -225,7 +226,7 @@ function ImportanceSection({ ids }: { ids: string[] }) {
       <Select aria-label="Importance for the selected nodes" value="" onChange={(e) => {
         if (e.target.value) update.mutate({ ids, importance: Number(e.target.value) });
       }}>
-        <option value="">Set for all...</option>
+        <option value="">Set for all…</option>
         {[0, 1, 2, 3, 4, 5].map((i) => <option key={i} value={i}>{i}</option>)}
       </Select>
       <ErrorText error={update.error} />
@@ -266,7 +267,7 @@ function DeleteSection({ ids }: { ids: string[] }) {
   const remove = useDeleteMany(wid);
   return (
     <section className="border-t border-border pt-4">
-      <Button variant="ghost" size="sm" className="text-danger-text! hover:bg-danger-soft!" loading={remove.isPending}
+      <Button variant="ghost" size="sm" className="text-error-text! hover:bg-error-soft!" loading={remove.isPending}
         onClick={() => {
           useUiStore.getState().setSelection([]);
           // this panel closes with the selection, so the outcome is told in a toast

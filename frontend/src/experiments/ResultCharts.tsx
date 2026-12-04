@@ -23,7 +23,7 @@ export default function ResultCharts({ card, runs }: { card: Card | null; runs: 
     <section className="rg-chart space-y-5 rounded-xl border border-border bg-surface p-3.5 shadow-xs">
       {pairs.length > 0 && (
         <div>
-          <h3 className="mb-2 text-sm font-semibold text-fg">Reported vs obtained</h3>
+          <h3 className="mb-2 text-title-sm text-fg">Reported vs obtained</h3>
           <div className="h-56 w-full">
             <ResponsiveContainer>
               <BarChart data={pairs} margin={{ left: -10, right: 10 }}>
@@ -41,13 +41,13 @@ export default function ResultCharts({ card, runs }: { card: Card | null; runs: 
       )}
       {points.length >= 2 && (
         <div>
-          <div className="mb-2 flex flex-wrap items-center gap-2 text-sm">
+          <div className="mb-2 flex flex-wrap items-center gap-2 text-body">
             <h3 className="font-semibold text-fg">Across runs</h3>
-            <Select aria-label="Metric" className="h-8! w-auto! text-[13px]" value={chosenMetric} onChange={(e) => setMetric(e.target.value)}>
+            <Select aria-label="Metric" className="h-8! w-auto! text-body-sm!" value={chosenMetric} onChange={(e) => setMetric(e.target.value)}>
               {metrics.map((m) => <option key={m} value={m}>{m}</option>)}
             </Select>
             <span className="text-fg-subtle">by</span>
-            <Select aria-label="Parameter" className="h-8! w-auto! text-[13px]" value={chosenParam} onChange={(e) => setParam(e.target.value)}>
+            <Select aria-label="Parameter" className="h-8! w-auto! text-body-sm!" value={chosenParam} onChange={(e) => setParam(e.target.value)}>
               <option value="">run number</option>
               {params.map((p) => <option key={p} value={p}>{p}</option>)}
             </Select>

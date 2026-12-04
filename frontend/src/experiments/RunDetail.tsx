@@ -1,10 +1,13 @@
 import { useEffect, useRef } from 'react';
 import { useRun } from '../api/experiments';
 import { StatusBadge } from '../agents/status';
-import { ErrorText, Skeleton } from '../components/ui';
+import { CheckIcon, CopyIcon } from '../components/icons';
+import { ErrorState } from '../components/states';
+import { Button, Skeleton } from '../components/ui';
 import { formatNumber, label } from '../lib/format';
 import { useWorkspaceInfo } from '../lib/workspaceContext';
 import { useRunLog } from '../live/useLive';
+import { toast } from '../store/toastStore';
 
 export default function RunDetail({ runId }: { runId: string }) {
   const { wid } = useWorkspaceInfo();
@@ -18,36 +21,53 @@ export default function RunDetail({ runId }: { runId: string }) {
   }, [text]);
 
   if (run.isLoading) return <Skeleton className="h-40 rounded-xl" />;
-  if (run.error || !run.data) return <ErrorText error={run.error} />;
+  if (!run.data) {
+    return (
+      <div className="rounded-xl border border-border">
+        <ErrorState error={run.error ?? 'This run did not come back from the server.'} onRetry={() => void run.refetch()} retrying={run.isFetching} />
+      </div>
+    );
+  }
   const r = run.data;
   return (
-    <div className="space-y-2.5 rounded-xl border border-border bg-surface p-3.5 text-sm">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="font-medium text-fg">Attempt {r.attempt}</span>
-        <StatusBadge status={r.status} />
-        {r.errorClass && <span className="text-xs font-medium text-danger-text">{label(r.errorClass)}</span>}
+    <div className="space-y-3 rounded-xl border border-border bg-surface p-4">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <span className="text-label text-fg">Attempt {r.attempt}</span>
+        <StatusBadge kind="run" status={r.status} />
+        {r.errorClass && <span className="text-caption font-medium text-error-text">{label(r.errorClass)}</span>}
       </div>
-      {r.errorMessage && <p className="rounded-lg border border-danger/20 bg-danger-soft px-2.5 py-2 font-mono text-xs text-danger-text">{r.errorMessage}</p>}
+      {r.errorMessage && <p className="max-h-40 overflow-auto rounded-lg [overflow-wrap:anywhere] bg-error-soft px-3 py-2 font-mono text-mono-sm text-error-text">{r.errorMessage}</p>}
       {r.fixesUsed.length > 0 && (
-        <p className="text-xs text-fg-muted"><span className="font-medium text-accent-text">Fix applied: </span>{r.fixesUsed.map((f) => f.description).join(', ')}</p>
+        <p className="flex items-start gap-1.5 text-body-sm text-fg-muted">
+          <CheckIcon size={14} className="mt-[3px] shrink-0 text-success" />
+          <span><span className="font-medium text-fg">Fix applied: </span>{r.fixesUsed.map((f) => f.description).join(', ')}</span>
+        </p>
       )}
       {r.metrics && (
-        <div className="flex flex-wrap gap-1.5">
+        <dl className="grid grid-cols-[repeat(auto-fill,minmax(12rem,1fr))] gap-x-4 gap-y-1">
           {Object.entries(r.metrics).map(([k, v]) => (
-            <span key={k} className="rounded-md bg-surface-2 px-2 py-1 font-mono text-[11px] text-fg-muted ring-1 ring-inset ring-border">
-              {k}=<span className="text-fg">{formatNumber(v)}</span>
-            </span>
+            <div key={k} className="flex min-w-0 items-baseline justify-between gap-2 border-b border-border py-1">
+              <dt className="truncate font-mono text-mono-sm text-fg-subtle">{k}</dt>
+              <dd className="font-mono text-mono-sm tabular-nums text-fg">{formatNumber(v)}</dd>
+            </div>
           ))}
-        </div>
+        </dl>
       )}
       <div>
-        <p className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-fg-subtle">
-          {active && <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-success" />}
-          {active ? 'Live log' : 'Log'}
-        </p>
+        <div className="mb-1.5 flex items-center justify-between gap-2">
+          <p className="flex items-center gap-1.5 text-label text-fg-subtle">
+            {active && <span className="h-1.5 w-1.5 animate-status-pulse rounded-full bg-running" />}
+            {active ? 'Live log' : 'Log'}
+          </p>
+          {text && (
+            <Button variant="ghost" size="xs" onClick={() => navigator.clipboard?.writeText(text).then(() => toast.success('Log copied'))}>
+              <CopyIcon size={14} />Copy
+            </Button>
+          )}
+        </div>
         <pre ref={logRef} aria-label="Run log"
-          className="max-h-72 overflow-auto rounded-lg border border-border bg-code-bg p-3 font-mono text-[11px] leading-relaxed text-code-fg">
-          {text || (active ? 'Waiting for output...' : 'No output')}
+          className="max-h-80 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-code-bg p-3 font-mono text-mono-sm text-code-fg">
+          {text || (active ? 'Waiting for output…' : 'No output')}
         </pre>
       </div>
     </div>

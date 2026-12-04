@@ -38,8 +38,8 @@ describe('experiment list', () => {
     expect(await screen.findByText('2 experiments')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Dropout sweep.*Succeeded/ })).toBeInTheDocument();
     expect(screen.getByText(/3 runs · dropout-two-moons/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Fresh idea.*planning/ })).toBeInTheDocument();
-    expect(screen.getByText(/0 runs · own script/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Fresh idea.*Planning/ })).toBeInTheDocument();
+    expect(screen.getByText(/0 runs · Own script/)).toBeInTheDocument();
   });
 
   it('opens an experiment in the drawer', async () => {
@@ -63,5 +63,24 @@ describe('experiment list', () => {
     renderApp(<ExperimentList />, { role: 'VIEWER' });
     expect(await screen.findByText('1 experiment')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'New experiment' })).not.toBeInTheDocument();
+  });
+
+  it('shows a retry instead of an empty list when loading fails', async () => {
+    server.use(mock.get(`${base}/experiments`, () => HttpResponse.json({ status: 500, message: 'Query failed' }, { status: 500 })));
+    renderApp(<ExperimentList />);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Query failed');
+    expect(screen.queryByText('No experiments yet')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+  });
+
+  it('clamps a long title and question but keeps the full text in a tooltip', async () => {
+    const title = 'Replicating '.repeat(20).trim();
+    const question = 'Does it hold? '.repeat(30).trim();
+    serve([summary('x1', { title, question })]);
+    renderApp(<ExperimentList />);
+    const shown = await screen.findByText(title);
+    expect(shown).toHaveAttribute('title', title);
+    expect(shown.className).toContain('truncate');
+    expect(screen.getByText(question).className).toContain('line-clamp-2');
   });
 });

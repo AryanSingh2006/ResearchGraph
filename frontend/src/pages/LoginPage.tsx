@@ -26,7 +26,7 @@ export default function LoginPage() {
   };
 
   return (
-    <AuthLayout title="Sign in" subtitle="Welcome back. Sign in to continue your research.">
+    <AuthLayout title="Sign in to ResearchGraph" subtitle="Your maps, agent feed and experiment runs are where you left them.">
       <form className="space-y-4" onSubmit={submit}>
         <Field label="Email">
           <Input type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
@@ -37,10 +37,10 @@ export default function LoginPage() {
         </Field>
         <ErrorText error={login.error} />
         <Button type="submit" className="w-full" loading={login.isPending}>
-          {login.isPending ? 'Signing in...' : 'Sign in'}
+          {login.isPending ? 'Signing in…' : 'Sign in'}
         </Button>
       </form>
-      <p className="mt-6 text-center text-[13px] text-fg-subtle">
+      <p className="mt-6 text-center text-body-sm text-fg-subtle">
         No account yet? <Link className="font-medium text-accent-text hover:underline" to="/register">Create one</Link>
       </p>
     </AuthLayout>

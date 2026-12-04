@@ -63,9 +63,12 @@ describe('add node dialog', () => {
     const onClose = vi.fn();
     renderApp(<AddNodeDialog topics={[]} onClose={onClose} />);
     await userEvent.type(screen.getByLabelText('Title'), 'Dropout paper');
-    await userEvent.type(screen.getByLabelText('Link'), 'not a url');
+    // a well-formed link the server still refuses; a malformed one never leaves the browser
+    await userEvent.type(screen.getByLabelText('Link'), 'https://example');
     await userEvent.click(screen.getByRole('button', { name: 'Add' }));
     expect(await screen.findByText('must be a valid URL')).toBeInTheDocument();
+    expect(screen.getByLabelText('Link')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByLabelText('Link')).toHaveAccessibleDescription('must be a valid URL');
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
   });

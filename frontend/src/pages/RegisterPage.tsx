@@ -27,7 +27,7 @@ export default function RegisterPage() {
   };
 
   return (
-    <AuthLayout title="Create an account" subtitle="Start a workspace and invite your agent team.">
+    <AuthLayout title="Create an account" subtitle="One workspace per research question, with its own team of agents.">
       <form className="space-y-4" onSubmit={submit}>
         <Field label="Display name" error={details.displayName}>
           <Input required maxLength={100} value={form.displayName} onChange={set('displayName')} />
@@ -41,10 +41,10 @@ export default function RegisterPage() {
         </Field>
         {Object.keys(details).length === 0 && <ErrorText error={register.error} />}
         <Button type="submit" className="w-full" loading={register.isPending}>
-          {register.isPending ? 'Creating...' : 'Create account'}
+          {register.isPending ? 'Creating…' : 'Create account'}
         </Button>
       </form>
-      <p className="mt-6 text-center text-[13px] text-fg-subtle">
+      <p className="mt-6 text-center text-body-sm text-fg-subtle">
         Already registered? <Link className="font-medium text-accent-text hover:underline" to="/login">Sign in</Link>
       </p>
     </AuthLayout>

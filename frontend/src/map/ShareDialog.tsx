@@ -61,8 +61,8 @@ function Members({ wid }: { wid: string }) {
             <li key={m.userId} className="flex items-center gap-3 py-2.5">
               <Avatar name={m.displayName} />
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium text-fg">{m.displayName}{m.userId === me && <span className="font-normal text-fg-subtle"> (you)</span>}</p>
-                <p className="truncate text-[12px] text-fg-subtle">{m.email}</p>
+                <p className="truncate text-label text-fg">{m.displayName}{m.userId === me && <span className="font-normal text-fg-subtle"> (you)</span>}</p>
+                <p className="truncate text-caption text-fg-subtle">{m.email}</p>
               </div>
               {m.role === 'OWNER' ? <Badge tone="accent">Owner</Badge> : (
                 <>
@@ -74,7 +74,7 @@ function Members({ wid }: { wid: string }) {
                   </Select>
                   <IconButton size="sm" aria-label={`Remove ${m.displayName}`} title="Remove from workspace"
                     onClick={() => remove.mutate(m.userId)}>
-                    <TrashIcon size={15} />
+                    <TrashIcon size={16} />
                   </IconButton>
                 </>
               )}
@@ -96,7 +96,7 @@ function PublicLinks({ wid }: { wid: string }) {
   return (
     <section>
       <SectionTitle>Read-only links</SectionTitle>
-      <p className="mt-1 text-[13px] text-fg-subtle">
+      <p className="mt-1 text-body-sm text-fg-subtle">
         Anyone with the link can see the map and its links without signing in. They cannot see notes or change anything.
       </p>
       <div className="mt-2 flex gap-2">
@@ -108,7 +108,7 @@ function PublicLinks({ wid }: { wid: string }) {
       </div>
       <div className="mt-2"><ErrorText error={create.error ?? revoke.error ?? links.error} /></div>
       {links.isPending ? <Skeleton className="mt-3 h-12" /> : active.length === 0 ? (
-        <p className="mt-3 text-[13px] text-fg-subtle">No active links.</p>
+        <p className="mt-3 text-body-sm text-fg-subtle">No active links.</p>
       ) : (
         <ul className="mt-2 space-y-2">
           {active.map((l) => <LinkRow key={l.id} link={l} onRevoke={() => revoke.mutate(l.id)} />)}
@@ -124,7 +124,7 @@ function LinkRow({ link, onRevoke }: { link: ShareLink; onRevoke: () => void }) 
   return (
     <li className="rounded-lg border border-border p-2.5">
       <div className="flex items-center gap-2">
-        <Input readOnly aria-label="Share link" value={url} className="font-mono text-[12px]"
+        <Input readOnly aria-label="Share link" value={url} className="font-mono text-mono-sm!"
           onFocus={(e) => e.target.select()} />
         <IconButton size="sm" aria-label="Copy link" title="Copy link" onClick={async () => {
           try {
@@ -136,13 +136,13 @@ function LinkRow({ link, onRevoke }: { link: ShareLink; onRevoke: () => void }) 
             toast.error('Could not copy the link. Select it and copy it by hand.');
           }
         }}>
-          {copied ? <CheckIcon size={15} /> : <CopyIcon size={15} />}
+          {copied ? <CheckIcon size={16} /> : <CopyIcon size={16} />}
         </IconButton>
         <IconButton size="sm" aria-label="Revoke link" title="Revoke link" onClick={onRevoke}>
-          <TrashIcon size={15} />
+          <TrashIcon size={16} />
         </IconButton>
       </div>
-      <p className="mt-1.5 text-[12px] text-fg-subtle">
+      <p className="mt-1.5 text-caption text-fg-subtle">
         {link.expiresAt ? `Expires ${new Date(link.expiresAt).toLocaleDateString()}` : 'Never expires'}
         <span className="mx-1.5 text-fg-faint">/</span>
         Created {new Date(link.createdAt).toLocaleDateString()}

@@ -31,9 +31,9 @@ export default function ExportDialog({ wid, name, onClose }: { wid: string; name
             <input type="radio" name="format" value={f.value} checked={format === f.value}
               onChange={() => { setFormat(f.value); download.reset(); }}
               className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--rg-accent)]" />
-            <span className="text-sm">
+            <span className="text-body">
               <span className="font-medium text-fg">{f.label}</span>
-              <span className="mt-0.5 block text-[13px] text-fg-subtle">{f.hint}</span>
+              <span className="mt-0.5 block text-body-sm text-fg-subtle">{f.hint}</span>
             </span>
           </label>
         ))}

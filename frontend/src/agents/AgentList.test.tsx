@@ -109,4 +109,26 @@ describe('agent list', () => {
     expect(screen.queryByRole('button', { name: 'Run' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Pause' })).not.toBeInTheDocument();
   });
+
+  it('shows a retry when the agents cannot load', async () => {
+    serve();
+    server.use(mock.get(`${base}/agents`, () => HttpResponse.json({ status: 502, message: 'Bad gateway' }, { status: 502 })));
+    renderApp(<AgentList />);
+    expect(await screen.findByRole('alert')).toHaveTextContent("Can't reach the server");
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+  });
+
+  it('explains an empty team', async () => {
+    serve();
+    server.use(mock.get(`${base}/agents`, () => HttpResponse.json([])));
+    renderApp(<AgentList />);
+    expect(await screen.findByText('No agents yet')).toBeInTheDocument();
+  });
+
+  it('labels states in plain words: a running agent is "Working"', async () => {
+    serve();
+    server.use(mock.get(`${base}/agents`, () => HttpResponse.json([agent('a1', { name: 'Quill', state: 'RUNNING' })])));
+    renderApp(<AgentList />);
+    expect(await screen.findByText('Working')).toBeInTheDocument();
+  });
 });

@@ -26,6 +26,14 @@ function renderAt(path: string) {
 }
 
 describe('auth pages', () => {
+  it('shows the sign-in form next to a picture of a real map', () => {
+    renderAt('/login');
+    expect(screen.getByRole('heading', { level: 1, name: 'Sign in to ResearchGraph' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: /one research map/ })).toBeInTheDocument();
+    // one picture per theme, the stylesheet shows the right one
+    expect(screen.getAllByRole('img', { name: /A ResearchGraph map/ })).toHaveLength(2);
+  });
+
   it('login stores the tokens and opens the workspace list', async () => {
     let body: unknown;
     server.use(mock.post('/api/v1/auth/login', async ({ request }) => {
