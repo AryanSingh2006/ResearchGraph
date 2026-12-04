@@ -8,14 +8,15 @@ import { type PointerEvent, useCallback, useEffect, useMemo, useRef, useState } 
 import { type NodeMove, useCreateEdge, useDecideEdge, useDeleteMany, useMoveNodes } from '../api/map';
 import type { MapSnapshot, Tag } from '../api/types';
 import { GraphIcon, HandIcon, PointerIcon, UndoIcon } from '../components/icons';
-import { EmptyState, ErrorText } from '../components/ui';
-import { NODE_COLORS } from '../lib/format';
+import { EmptyState } from '../components/ui';
+import { NODE_COLORS, topicColour } from '../lib/format';
 import {
   frameBoxes, NODE_HEIGHT, NODE_WIDTH, overlapping, placeNodes, topicAt, topicsAfterDrop,
 } from '../lib/layout';
 import { useMediaQuery } from '../lib/useMediaQuery';
 import { useWorkspaceInfo } from '../lib/workspaceContext';
 import { useThemeStore } from '../store/themeStore';
+import { toast } from '../store/toastStore';
 import { useUiStore } from '../store/uiStore';
 import { useUndoStore } from '../store/undoStore';
 import { LinkEdge, type LinkFlowEdge } from './edges';
@@ -33,6 +34,12 @@ interface Props {
   tags: Tag[];
   /** Only these nodes are shown (topic view); all when missing. */
   visible?: Set<string>;
+  /** Nodes drawn with a highlight ring (timeline replay). */
+  highlight?: Set<string>;
+  /** Fit the view again whenever nodes come or go, so new ones stay on screen (timeline replay). */
+  follow?: boolean;
+  /** The help line at the bottom; off where it would cover other controls. */
+  hint?: boolean;
 }
 
 const touchScreen = () => typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches;
@@ -44,7 +51,7 @@ const onBoard = (target: EventTarget | null) =>
   || (target instanceof Element && !!target.closest('.react-flow, [aria-label="Canvas tools"]')
     && !target.closest('input, textarea, select, [contenteditable="true"]'));
 
-function Canvas({ map, tags, visible }: Props) {
+function Canvas({ map, tags, visible, highlight, follow = false, hint = true }: Props) {
   const { wid, canEdit } = useWorkspaceInfo();
   const selection = useUiStore((s) => s.selection);
   const setSelection = useUiStore((s) => s.setSelection);
@@ -61,8 +68,6 @@ function Canvas({ map, tags, visible }: Props) {
   // on a phone a finger drag should move the board; with a mouse it draws a selection box
   const [tool, setTool] = useState<Tool>(() => (touchScreen() ? 'hand' : 'select'));
   const [dragging, setDragging] = useState<Set<string>>(new Set());
-  // marker colours are SVG attributes, so they take plain values rather than CSS variables
-  const arrow = theme === 'dark' ? { link: '#4b5567', suggested: '#f59e0b' } : { link: '#94a3b8', suggested: '#d97706' };
 
   const shownNodes = useMemo(
     () => (visible ? map.nodes.filter((n) => visible.has(n.id)) : map.nodes),
@@ -81,8 +86,9 @@ function Canvas({ map, tags, visible }: Props) {
       data: { node: n, tags: n.tagIds.map((id) => tagById.get(id)).filter((t): t is Tag => !!t) },
       draggable: canEdit,
       selected: selected.has(n.id),
+      ...(highlight?.has(n.id) ? { className: 'rg-new' } : {}),
     }));
-  }, [shownNodes, positions, tagById, canEdit]);
+  }, [shownNodes, positions, tagById, canEdit, highlight]);
 
   const [nodes, setNodes, onNodesChange] = useNodesState<ResearchFlowNode>(buildNodes());
   useEffect(() => setNodes(buildNodes()), [buildNodes, setNodes]);
@@ -135,7 +141,7 @@ function Canvas({ map, tags, visible }: Props) {
       width: box.width,
       height: box.height,
       data: {
-        name: t.name, color: t.color ?? '#0d9488', width: box.width, height: box.height,
+        name: t.name, color: topicColour(t.color), width: box.width, height: box.height,
         dropTarget: t.id === dropTarget, leaving: leaving.topics.has(t.id), canEdit,
       },
       draggable: canEdit,
@@ -160,15 +166,15 @@ function Canvas({ map, tags, visible }: Props) {
         source: e.sourceId,
         target: e.targetId,
         type: 'link',
-        markerEnd: { type: MarkerType.ArrowClosed, color: e.status === 'SUGGESTED' ? arrow.suggested : arrow.link },
+        markerEnd: { type: MarkerType.ArrowClosed, color: e.status === 'SUGGESTED' ? 'var(--rg-warning)' : 'var(--rg-edge)' },
         data: {
           edge: e, canEdit,
           onDecide: (id, accept) => decide.mutate({ id, accept }),
           onSelect: (id, additive) => selectEdgeRef.current(id, additive),
-          onDelete: (id) => deleteMany.mutate({ nodeIds: [], edgeIds: [id] }),
+          onDelete: (id) => deleteMany.mutate({ nodeIds: [], edgeIds: [id] }, { onError: (e) => toast.error('Could not delete the link', e) }),
         },
       }));
-  }, [map.edges, shownNodes, canEdit, decide, deleteMany, arrow.link, arrow.suggested]);
+  }, [map.edges, shownNodes, canEdit, decide, deleteMany]);
 
   const [edges, setEdges, onEdgesChange] = useEdgesState<LinkFlowEdge>(buildEdges());
   const selectEdge = useCallback((id: string, additive: boolean) => {
@@ -262,7 +268,7 @@ function Canvas({ map, tags, visible }: Props) {
         if (!moves.has(id) && p) moves.set(id, { id, x: Math.round(p.x), y: Math.round(p.y) });
       });
     }
-    moveNodes.mutate([...moves.values()]);
+    moveNodes.mutate([...moves.values()], { onError: (e) => toast.error('Could not move the nodes', e) });
   }, [laidOut, live, moveNodes]);
 
   const onNodeDragStart: OnNodeDrag<FlowNode> = useCallback((_e, _node, dragged) => {
@@ -286,7 +292,7 @@ function Canvas({ map, tags, visible }: Props) {
     if (!c.source || !c.target || c.source === c.target) return;
     const exists = map.edges.some((e) => e.status !== 'REJECTED'
       && ((e.sourceId === c.source && e.targetId === c.target) || (e.sourceId === c.target && e.targetId === c.source)));
-    if (!exists) connect.mutate({ sourceId: c.source, targetId: c.target, type: 'RELATED' });
+    if (!exists) connect.mutate({ sourceId: c.source, targetId: c.target, type: 'RELATED' }, { onError: (e) => toast.error('Could not link the nodes', e) });
   }, [connect, map.edges]);
 
   const deleteSelected = useCallback(() => {
@@ -294,7 +300,7 @@ function Canvas({ map, tags, visible }: Props) {
     const edgeIds = edges.filter((e) => e.selected).map((e) => e.id);
     if (!canEdit || (nodeIds.length === 0 && edgeIds.length === 0)) return;
     if (nodeIds.length) setSelection([]);
-    deleteMany.mutate({ nodeIds, edgeIds });
+    deleteMany.mutate({ nodeIds, edgeIds }, { onError: (e) => toast.error('Could not delete', e) });
   }, [canEdit, edges, deleteMany, setSelection]);
 
   useEffect(() => {
@@ -328,6 +334,14 @@ function Canvas({ map, tags, visible }: Props) {
     const p = positions.get(centerOn.nodeId);
     if (p) void flow.setCenter(p.x + NODE_WIDTH / 2, p.y + NODE_HEIGHT / 2, { zoom: 1.1, duration: 400 });
   }, [centerOn, positions, flow]);
+
+  const shownCount = shownNodes.length;
+  useEffect(() => {
+    if (!follow) return;
+    // after React Flow has measured the new nodes
+    const frame = requestAnimationFrame(() => void flow.fitView({ duration: 300, maxZoom: 1.1 }));
+    return () => cancelAnimationFrame(frame);
+  }, [follow, shownCount, flow]);
 
   return (
     <div className="absolute inset-0" onPointerDownCapture={onPointerDownCapture}>
@@ -366,20 +380,17 @@ function Canvas({ map, tags, visible }: Props) {
       >
         <Background variant={BackgroundVariant.Dots} gap={20} size={1.2} />
         {desktop && <Controls showInteractive={false} />}
-        {wide && <MiniMap pannable zoomable nodeStrokeWidth={3} nodeBorderRadius={6} nodeColor={(n) => (n.type === 'topic' ? 'transparent' : (NODE_COLORS[(n as ResearchFlowNode).data.node.type] ?? '#94a3b8'))} />}
+        {wide && <MiniMap pannable zoomable nodeStrokeWidth={3} nodeBorderRadius={6} nodeColor={(n) => (n.type === 'topic' ? 'transparent' : (NODE_COLORS[(n as ResearchFlowNode).data.node.type] ?? NODE_COLORS.PAGE))} />}
       </ReactFlow>
       <CanvasToolbar tool={tool} onTool={setTool} />
-      {desktop && selection.length === 0 && (
+      {hint && desktop && selection.length === 0 && (
         <p className="pointer-events-none absolute bottom-3 left-1/2 hidden -translate-x-1/2 rounded-md bg-surface/80 px-2 py-1 text-[11px] text-fg-subtle backdrop-blur lg:block">
-          {tool === 'select'
-            ? 'Double-click a node to open it. Drag on the board to select, Ctrl + click to add, drag from a dot to link, Delete to remove, Ctrl + Z to undo, Ctrl + Shift + Z to redo, Space + drag to move'
-            : 'Drag to move the board. Press V to select'}
+          {tool !== 'select'
+            ? 'Drag to move the board. Press V to select'
+            : canEdit
+              ? 'Double-click a node to open it. Drag on the board to select, Ctrl + click to add, drag from a dot to link, Delete to remove, Ctrl + Z to undo, Ctrl + Shift + Z to redo, Space + drag to move'
+              : 'Double-click a node to open it. Drag on the board to select, Space + drag to move'}
         </p>
-      )}
-      {(moveNodes.error || deleteMany.error || connect.error) && (
-        <div className="absolute bottom-12 left-1/2 -translate-x-1/2 rounded-lg bg-elevated px-3 py-2 shadow-pop">
-          <ErrorText error={moveNodes.error ?? deleteMany.error ?? connect.error} />
-        </div>
       )}
     </div>
   );

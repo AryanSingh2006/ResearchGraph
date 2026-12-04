@@ -3,14 +3,17 @@ import { useLoadSample } from '../api/experiments';
 import { useCreateTopic } from '../api/map';
 import type { Workspace } from '../api/types';
 import { useUpdateSettings } from '../api/workspaces';
-import { FlaskIcon, MoreIcon, SettingsIcon, TopicIcon } from '../components/icons';
+import { DownloadIcon, FlaskIcon, MoreIcon, SendIcon, SettingsIcon, ShareIcon, TopicIcon } from '../components/icons';
 import { Button, ErrorText, Field, IconButton, Input, MenuItem, MenuPanel, Modal, useDismiss } from '../components/ui';
+import { DEFAULT_TOPIC_COLOUR, TOPIC_PALETTE } from '../lib/format';
+import { toast } from '../store/toastStore';
 import { useUiStore } from '../store/uiStore';
-
-const TOPIC_COLOURS = ['#0D9488', '#2563EB', '#7C3AED', '#DB2777', '#EA580C', '#CA8A04', '#16A34A', '#64748B'];
+import ExportDialog from './ExportDialog';
+import ShareDialog from './ShareDialog';
+import TelegramDialog from './TelegramDialog';
 
 export default function WorkspaceMenu({ workspace }: { workspace: Workspace }) {
-  const [open, setOpen] = useState<'menu' | 'settings' | 'topic' | null>(null);
+  const [open, setOpen] = useState<'menu' | 'settings' | 'topic' | 'export' | 'share' | 'telegram' | null>(null);
   const sample = useLoadSample(workspace.id);
   const canEdit = workspace.myRole !== 'VIEWER';
   const isOwner = workspace.myRole === 'OWNER';
@@ -30,18 +33,27 @@ export default function WorkspaceMenu({ workspace }: { workspace: Workspace }) {
             <MenuItem icon={<FlaskIcon size={15} />} onClick={() => {
               setOpen(null);
               sample.mutate(undefined, {
-                onSuccess: (r) => useUiStore.getState().openExperiment(r.experiment.id),
+                onSuccess: (r) => {
+                  toast.success('Dropout sample loaded');
+                  useUiStore.getState().openExperiment(r.experiment.id);
+                },
+                onError: (e) => toast.error('Could not load the Dropout sample', e),
               });
             }}>Load Dropout sample</MenuItem>
           )}
           {canEdit && <MenuItem icon={<TopicIcon size={15} />} onClick={() => setOpen('topic')}>New topic</MenuItem>}
+          <MenuItem icon={<DownloadIcon size={15} />} onClick={() => setOpen('export')}>Export…</MenuItem>
+          {isOwner && <MenuItem icon={<ShareIcon size={15} />} onClick={() => setOpen('share')}>Share…</MenuItem>}
+          <MenuItem icon={<SendIcon size={15} />} onClick={() => setOpen('telegram')}>Telegram…</MenuItem>
           {isOwner && <MenuItem icon={<SettingsIcon size={15} />} onClick={() => setOpen('settings')}>Workspace settings</MenuItem>}
           {!canEdit && <p className="px-2.5 py-2 text-[13px] text-fg-subtle">You can view this workspace but not change it.</p>}
         </MenuPanel>
       )}
-      {sample.error && <div className="absolute right-0 top-full z-40 mt-1.5 w-72"><ErrorText error={sample.error} /></div>}
       {open === 'settings' && <SettingsDialog workspace={workspace} onClose={() => setOpen(null)} />}
       {open === 'topic' && <TopicDialog wid={workspace.id} onClose={() => setOpen(null)} />}
+      {open === 'export' && <ExportDialog wid={workspace.id} name={workspace.name} onClose={() => setOpen(null)} />}
+      {open === 'share' && <ShareDialog workspace={workspace} onClose={() => setOpen(null)} />}
+      {open === 'telegram' && <TelegramDialog onClose={() => setOpen(null)} />}
     </div>
   );
 }
@@ -71,25 +83,28 @@ function SettingsDialog({ workspace, onClose }: { workspace: Workspace; onClose:
 function TopicDialog({ wid, onClose }: { wid: string; onClose: () => void }) {
   const create = useCreateTopic(wid);
   const [name, setName] = useState('');
-  const [color, setColor] = useState('#0D9488');
+  const [color, setColor] = useState(DEFAULT_TOPIC_COLOUR);
   return (
     <Modal title="New topic" description="Group related nodes on the map." onClose={onClose}>
       <form className="space-y-4" onSubmit={(e) => {
         e.preventDefault();
-        create.mutate({ name: name.trim(), color: color.toUpperCase() }, { onSuccess: onClose });
+        create.mutate({ name: name.trim(), color }, {
+          onSuccess: (topic) => {
+            toast.success(`Topic "${topic.name}" created`);
+            onClose();
+          },
+        });
       }}>
         <Field label="Name"><Input required maxLength={200} value={name} autoFocus onChange={(e) => setName(e.target.value)} /></Field>
-        <div>
-          <span className="mb-1.5 block text-[13px] font-medium text-fg">Colour</span>
+        <div role="group" aria-labelledby="topic-colour">
+          <span id="topic-colour" className="mb-1.5 block text-[13px] font-medium text-fg">Colour</span>
           <div className="flex flex-wrap items-center gap-2">
-            {TOPIC_COLOURS.map((c) => (
-              <button key={c} type="button" aria-label={`Colour ${c}`} aria-pressed={color.toUpperCase() === c}
-                onClick={() => setColor(c)}
-                className={`h-7 w-7 rounded-full ring-offset-2 ring-offset-elevated transition-transform hover:scale-110 ${color.toUpperCase() === c ? 'ring-2 ring-fg' : ''}`}
-                style={{ background: c }} />
+            {TOPIC_PALETTE.map((c) => (
+              <button key={c.value} type="button" aria-label={c.name} title={c.name} aria-pressed={color === c.value}
+                onClick={() => setColor(c.value)}
+                className={`h-7 w-7 rounded-full ring-offset-2 ring-offset-elevated transition-transform hover:scale-110 focus-visible:outline-offset-4 ${color === c.value ? 'ring-2 ring-fg' : ''}`}
+                style={{ background: c.token }} />
             ))}
-            <input type="color" aria-label="Custom colour" value={color} onChange={(e) => setColor(e.target.value)}
-              className="h-7 w-9 cursor-pointer rounded border border-border bg-surface" />
           </div>
         </div>
         <ErrorText error={create.error} />

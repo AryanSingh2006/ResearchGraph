@@ -42,6 +42,7 @@ describe('approvals', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Approve' }));
     await waitFor(() => expect(calls).toEqual(['run/approve']));
     expect(await screen.findByText('Nothing waits for approval.')).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Approved: run experiment');
   });
 
   it('redirect sends instructions and the edited payload', async () => {

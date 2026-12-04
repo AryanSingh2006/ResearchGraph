@@ -69,6 +69,14 @@ http.interceptors.response.use(
       config.headers = { ...config.headers, Authorization: `Bearer ${token}` };
       return http(config);
     }
+    // downloads ask for a Blob, so their error body arrives as one too
+    if (error.response && error.response.data instanceof Blob) {
+      try {
+        error.response.data = JSON.parse(await error.response.data.text());
+      } catch {
+        error.response.data = undefined;
+      }
+    }
     throw toApiError(error);
   },
 );

@@ -3,6 +3,7 @@ import { render } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import type { WorkspaceRole } from '../api/types';
+import { Toaster } from '../components/Toast';
 import { WorkspaceContext } from '../lib/workspaceContext';
 import { WID } from './fixtures';
 
@@ -16,7 +17,7 @@ export function renderApp(ui: ReactElement, opts: { role?: WorkspaceRole; route?
   const result = render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[opts.route ?? '/']}>
-        <WorkspaceContext.Provider value={{ wid: WID, role, canEdit: role !== 'VIEWER' }}>{ui}</WorkspaceContext.Provider>
+        <WorkspaceContext.Provider value={{ wid: WID, role, canEdit: role !== 'VIEWER' }}>{ui}<Toaster /></WorkspaceContext.Provider>
       </MemoryRouter>
     </QueryClientProvider>,
   );

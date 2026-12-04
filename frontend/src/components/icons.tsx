@@ -22,6 +22,7 @@ export const SearchIcon = icon(<><circle cx="11" cy="11" r="7" /><path d="m20 20
 export const PlusIcon = icon(<path d="M12 5v14M5 12h14" />);
 export const CloseIcon = icon(<path d="M18 6 6 18M6 6l12 12" />);
 export const CheckIcon = icon(<path d="M20 6 9 17l-5-5" />);
+export const InfoIcon = icon(<><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" /></>);
 export const MoreIcon = icon(<><circle cx="5" cy="12" r="1" /><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /></>);
 export const ChevronRightIcon = icon(<path d="m9 18 6-6-6-6" />);
 export const ChevronDownIcon = icon(<path d="m6 9 6 6 6-6" />);
@@ -62,6 +63,10 @@ export const DatabaseIcon = icon(<>
   <ellipse cx="12" cy="5" rx="8" ry="3" /><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3" />
 </>);
 export const PlayIcon = icon(<path d="M6 4l14 8-14 8V4Z" />);
+export const PauseIcon = icon(<path d="M8 5v14M16 5v14" />);
+export const StepBackIcon = icon(<path d="M6 5v14M18 5 9 12l9 7V5Z" />);
+export const StepForwardIcon = icon(<path d="M18 5v14M6 5l9 7-9 7V5Z" />);
+export const HistoryIcon = icon(<path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2" />);
 export const RefreshIcon = icon(<path d="M21 12a9 9 0 0 1-15.5 6.2L3 16M3 12a9 9 0 0 1 15.5-6.2L21 8M21 3v5h-5M3 21v-5h5" />);
 
 /** The ResearchGraph mark: three linked nodes. */
@@ -80,5 +85,12 @@ export function LogoMark({ size = 24 }: { size?: number }) {
 }
 export const PointerIcon = icon(<path d="M5 3l14 7.5-6.2 1.7L10 18.5 5 3Z" />);
 export const UndoIcon = icon(<path d="M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />);
+export const DownloadIcon = icon(<path d="M12 3v12M7 10l5 5 5-5M5 21h14" />);
+export const ShareIcon = icon(<>
+  <circle cx="18" cy="5" r="2.5" /><circle cx="6" cy="12" r="2.5" /><circle cx="18" cy="19" r="2.5" />
+  <path d="m8.2 10.8 7.6-4.6M8.2 13.2l7.6 4.6" />
+</>);
+export const SendIcon = icon(<path d="M21 3 10 14M21 3l-7 18-4-7-7-4 18-7Z" />);
+export const CopyIcon = icon(<><rect x="9" y="9" width="12" height="12" rx="2" /><path d="M5 15V5a2 2 0 0 1 2-2h10" /></>);
 export const HandIcon = icon(<path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V12M11 11.5v-7a1.5 1.5 0 0 1 3 0v7M14 11.5V6a1.5 1.5 0 0 1 3 0v8.5a6.5 6.5 0 0 1-6.5 6.5h-.7a6 6 0 0 1-4.6-2.2L3.6 16a1.5 1.5 0 0 1 2.3-1.9L8 16" />);
 export const GroupIcon = icon(<><rect x="3" y="3" width="18" height="18" rx="3" strokeDasharray="3 3" /><rect x="7" y="7" width="5" height="4" rx="1" /><rect x="12" y="13" width="5" height="4" rx="1" /></>);

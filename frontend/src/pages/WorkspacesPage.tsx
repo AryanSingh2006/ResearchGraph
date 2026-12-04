@@ -5,6 +5,7 @@ import AppHeader from '../components/AppHeader';
 import { ChevronRightIcon, FolderIcon, PlusIcon, TrashIcon } from '../components/icons';
 import { Badge, Button, Card, EmptyState, ErrorText, Field, IconButton, Input, Skeleton, TextArea, type Tone } from '../components/ui';
 import { useAuthStore } from '../store/authStore';
+import { toast } from '../store/toastStore';
 import { label, timeAgo } from '../lib/format';
 
 const roleTone: Record<string, Tone> = { OWNER: 'accent', EDITOR: 'info', VIEWER: 'neutral' };
@@ -87,7 +88,9 @@ export default function WorkspacesPage() {
                 {w.myRole === 'OWNER' && (
                   <IconButton size="sm" aria-label={`Delete ${w.name}`} title="Delete workspace"
                     className="absolute right-2.5 top-2.5 opacity-100 hover:bg-danger-soft! hover:text-danger-text! md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100"
-                    onClick={() => window.confirm(`Delete "${w.name}" and everything in it?`) && remove.mutate(w.id)}>
+                    onClick={() => window.confirm(`Delete "${w.name}" and everything in it?`) && remove.mutate(w.id, {
+                      onSuccess: () => toast.success(`Deleted "${w.name}"`),
+                    })}>
                     <TrashIcon size={15} />
                   </IconButton>
                 )}

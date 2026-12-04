@@ -35,7 +35,7 @@ export default function AuthLayout({ title, subtitle, children }: { title: strin
             ))}
           </ul>
         </div>
-        <p className="relative text-xs text-fg-faint">Runs on a laptop. Your data stays in your workspace.</p>
+        <p className="relative text-xs text-fg-subtle">Runs on a laptop. Your data stays in your workspace.</p>
       </aside>
 
       <main className="relative flex flex-1 items-center justify-center px-4 py-12">

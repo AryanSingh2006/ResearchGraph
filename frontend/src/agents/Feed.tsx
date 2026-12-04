@@ -42,7 +42,7 @@ export function FeedItem({ action }: { action: Action }) {
             </span>
           </div>
           <p className="mt-0.5 text-[13px] leading-relaxed text-fg-muted">{action.summary ?? label(action.taskType)}</p>
-          <p className="mt-1 text-[11px] text-fg-faint">
+          <p className="mt-1 text-[11px] text-fg-subtle">
             {label(action.taskType)} · {timeAgo(action.finishedAt ?? action.startedAt ?? action.createdAt)}
             {action.reward !== null && ` · reward ${formatNumber(action.reward, 2)}`}
             {action.redirected && ' · redirected'}

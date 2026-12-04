@@ -1,5 +1,5 @@
 import { type FormEvent, type RefObject, useEffect, useRef, useState } from 'react';
-import { useSubmitTask } from '../api/agents';
+import { nodeBusy, useActions, useSubmitTask } from '../api/agents';
 import {
   useAddNote, useCreateTag, useDeleteMany, useDeleteNote, useNode, useSetNodeTags, useTags, useUpdateNode, useUpdateNote,
 } from '../api/map';
@@ -10,7 +10,9 @@ import { NODE_COLORS } from '../lib/format';
 import { label, timeAgo } from '../lib/format';
 import { useMediaQuery } from '../lib/useMediaQuery';
 import { useWorkspaceInfo } from '../lib/workspaceContext';
+import { toast } from '../store/toastStore';
 import { useUiStore } from '../store/uiStore';
+import { useUndoStore } from '../store/undoStore';
 
 export default function NodeDrawer({ nodeId, topics }: { nodeId: string; topics: Topic[] }) {
   const { wid } = useWorkspaceInfo();
@@ -31,8 +33,7 @@ export default function NodeDrawer({ nodeId, topics }: { nodeId: string; topics:
       className="absolute bottom-0 right-0 top-0 z-30 flex w-[400px] max-w-full flex-col border-l border-border bg-elevated shadow-pop animate-slide-in-right">
       <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
         {node.data ? (
-          <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.06em]"
-            style={{ color: NODE_COLORS[node.data.type] }}>
+          <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-fg-subtle">
             <span className="h-2 w-2 rounded-full" style={{ background: NODE_COLORS[node.data.type] }} />
             {label(node.data.type)}
           </span>
@@ -66,6 +67,8 @@ function NodeBody({ node, topics }: { node: NodeDetail; topics: Topic[] }) {
   const update = useUpdateNode(wid);
   const remove = useDeleteMany(wid);
   const summarise = useSubmitTask(wid);
+  const actions = useActions(wid);
+  const summarising = nodeBusy(actions.data, 'SUMMARISE', node.id);
   const [form, setForm] = useState({
     title: node.title, url: node.url ?? '', summary: node.summary ?? '', content: node.content ?? '',
   });
@@ -121,19 +124,23 @@ function NodeBody({ node, topics }: { node: NodeDetail; topics: Topic[] }) {
 
       {canEdit && (
         <div className="flex flex-wrap gap-2 border-t border-border pt-4">
-          <Button variant="secondary" size="sm" disabled={summarise.isPending}
+          <Button variant="secondary" size="sm" disabled={summarise.isPending || summarising}
             onClick={() => summarise.mutate({ taskType: 'SUMMARISE', nodeIds: [node.id] })}>
             <SparkleIcon size={14} />
-            {summarise.isSuccess ? 'Summary requested' : 'Summarise with Reader'}
+            {summarising ? 'Reader is summarising…' : 'Summarise with Reader'}
           </Button>
           <Button variant="ghost" size="sm" className="text-danger-text! hover:bg-danger-soft!" onClick={() => {
             useUiStore.getState().selectNode(null);
-            remove.mutate({ nodeIds: [node.id], edgeIds: [] });
+            // the drawer closes straight away, so the outcome is told in a toast
+            remove.mutate({ nodeIds: [node.id], edgeIds: [] }, {
+              onSuccess: () => toast.success(`Deleted "${node.title}"`, { label: 'Undo', onClick: () => void useUndoStore.getState().undo() }),
+              onError: (e) => toast.error('Could not delete the node', e),
+            });
           }}><TrashIcon size={14} />Delete node</Button>
-          <ErrorText error={summarise.error ?? remove.error} />
+          <ErrorText error={summarise.error} />
         </div>
       )}
-      <p className="text-xs text-fg-faint">Created {timeAgo(node.createdAt)}, changed {timeAgo(node.updatedAt)}</p>
+      <p className="text-xs text-fg-subtle">Created {timeAgo(node.createdAt)}, changed {timeAgo(node.updatedAt)}</p>
     </div>
   );
 }
@@ -257,7 +264,7 @@ function Notes({ node }: { node: NodeDetail }) {
 
   return (
     <section>
-      <SectionTitle aside={<span className="text-xs tabular-nums text-fg-faint">{node.notes.length}</span>}>Notes</SectionTitle>
+      <SectionTitle aside={<span className="text-xs tabular-nums text-fg-subtle">{node.notes.length}</span>}>Notes</SectionTitle>
       {node.notes.length === 0 && <p className="text-xs text-fg-subtle">No notes yet.</p>}
       <ul className="space-y-2">
         {node.notes.map((n) => <NoteItem key={n.id} note={n} />)}

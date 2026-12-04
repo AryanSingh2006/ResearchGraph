@@ -38,7 +38,7 @@ export default function ExperimentList() {
                 {x.latestStatus ? <StatusBadge status={x.latestStatus} /> : <Badge tone="neutral" dot>planning</Badge>}
               </div>
               {x.question && <p className="mt-1 line-clamp-2 text-[13px] leading-relaxed text-fg-muted">{x.question}</p>}
-              <p className="mt-2 flex items-center gap-1 text-[11px] text-fg-faint">
+              <p className="mt-2 flex items-center gap-1 text-[11px] text-fg-subtle">
                 {x.runs} runs · {x.template ?? 'own script'} · {timeAgo(x.createdAt)}
                 <ChevronRightIcon size={13} className="ml-auto transition-transform group-hover:translate-x-0.5" />
               </p>

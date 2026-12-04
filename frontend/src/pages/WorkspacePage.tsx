@@ -6,7 +6,7 @@ import { useWorkspace } from '../api/workspaces';
 import AgentPanel from '../agents/AgentPanel';
 import AppHeader from '../components/AppHeader';
 import {
-  AgentsIcon, ArrowLeftIcon, ChevronRightIcon, FlaskIcon, GraphIcon, ListIcon, PanelRightIcon, PlusIcon, TopicIcon,
+  AgentsIcon, ArrowLeftIcon, ChevronRightIcon, FlaskIcon, GraphIcon, HistoryIcon, ListIcon, PanelRightIcon, PlusIcon, TopicIcon,
 } from '../components/icons';
 import { Button, Count, ErrorText, IconButton, Skeleton, Tabs } from '../components/ui';
 import ExperimentList from '../experiments/ExperimentList';
@@ -19,6 +19,7 @@ import ListView from '../map/ListView';
 import NodeDrawer from '../map/NodeDrawer';
 import SelectionPanel from '../map/SelectionPanel';
 import SearchBox from '../map/SearchBox';
+import TimelineView from '../map/TimelineView';
 import TopicView from '../map/TopicView';
 import UndoNotice, { useUndoShortcut } from '../map/UndoNotice';
 import WorkspaceMenu from '../map/WorkspaceMenu';
@@ -31,6 +32,7 @@ const VIEWS: { id: View; label: string; icon: ReactNode }[] = [
   { id: 'graph', label: 'Graph', icon: <GraphIcon size={14} /> },
   { id: 'topic', label: 'Topic', icon: <TopicIcon size={14} /> },
   { id: 'list', label: 'List', icon: <ListIcon size={14} /> },
+  { id: 'timeline', label: 'Timeline', icon: <HistoryIcon size={14} /> },
 ];
 
 export default function WorkspacePage() {
@@ -58,6 +60,8 @@ export default function WorkspacePage() {
     canEdit: workspace.data.myRole !== 'VIEWER',
   }, [workspace.data, workspaceId]);
   const waiting = actions.data?.filter((a) => a.status === 'WAITING_APPROVAL').length ?? 0;
+  // the replay is read-only, so nothing opens over it
+  const replaying = ui.view === 'timeline';
   useUndoShortcut(!!info?.canEdit);
 
   if (workspace.error) {
@@ -90,8 +94,9 @@ export default function WorkspacePage() {
         {ui.view === 'graph' && <GraphView map={map.data} tags={tags.data ?? []} />}
         {ui.view === 'topic' && <TopicView map={map.data} tags={tags.data ?? []} />}
         {ui.view === 'list' && <ListView map={map.data} tags={tags.data ?? []} />}
-        {desktop && ui.openNodeId && <NodeDrawer nodeId={ui.openNodeId} topics={map.data.topics} />}
-        {desktop && ui.selection.length > 1 && <SelectionPanel ids={ui.selection} map={map.data} />}
+        {ui.view === 'timeline' && <TimelineView map={map.data} tags={tags.data ?? []} />}
+        {desktop && !replaying && ui.openNodeId && <NodeDrawer nodeId={ui.openNodeId} topics={map.data.topics} />}
+        {desktop && !replaying && ui.selection.length > 1 && <SelectionPanel ids={ui.selection} map={map.data} />}
         <UndoNotice />
       </div>
     </div>
@@ -156,8 +161,8 @@ export default function WorkspacePage() {
               {ui.mobileTab === 'experiments' && <div className="h-full overflow-y-auto"><ExperimentList /></div>}
             </main>
             <MobileTabs tab={ui.mobileTab} onChange={ui.setMobileTab} waiting={waiting} />
-            {ui.openNodeId && <NodeDrawer nodeId={ui.openNodeId} topics={map.data.topics} />}
-            {ui.selection.length > 1 && <SelectionPanel ids={ui.selection} map={map.data} />}
+            {!replaying && ui.openNodeId && <NodeDrawer nodeId={ui.openNodeId} topics={map.data.topics} />}
+            {!replaying && ui.selection.length > 1 && <SelectionPanel ids={ui.selection} map={map.data} />}
           </>
         )}
         {ui.experimentId && <Suspense fallback={null}><ExperimentDrawer experimentId={ui.experimentId} /></Suspense>}

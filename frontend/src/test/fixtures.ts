@@ -1,4 +1,6 @@
-import type { Action, Agent, Edge, NodeDetail, NodeSummary, ParamSpec, RunSummary, Tag, Topic, TokenResponse } from '../api/types';
+import type {
+  Action, Agent, Edge, Experiment, NodeDetail, NodeSummary, ParamSpec, Run, RunSummary, Tag, Topic, TokenResponse, Workspace,
+} from '../api/types';
 
 export const WID = '11111111-1111-1111-1111-111111111111';
 const t = '2026-12-03T10:00:00Z';
@@ -33,7 +35,7 @@ export function edge(id: string, sourceId: string, targetId: string, over: Parti
 }
 
 export function topic(id: string, name = `Topic ${id}`): Topic {
-  return { id, name, color: '#0D9488', createdAt: t };
+  return { id, name, color: '#38B8D0', createdAt: t };
 }
 
 export function tag(id: string, name = `tag-${id}`): Tag {
@@ -60,6 +62,30 @@ export function run(id: string, params: Record<string, number>, metrics: Record<
   return {
     id, attempt: 1, status, parentRunId: null, fixId: null, params, metrics, errorClass: null, errorSignature: null,
     agentActionId: null, resultNodeId: null, createdAt: t, startedAt: t, finishedAt: t,
+  };
+}
+
+export function runDetail(id: string, over: Partial<Run> = {}): Run {
+  const summary: Partial<RunSummary> = run(id, { dropout: 0.5 }, null);
+  delete summary.fixId;
+  return {
+    ...(summary as Omit<RunSummary, 'fixId'>), experimentId: 'x1', script: null, packages: [], environment: null, logs: null, errorMessage: null,
+    fixesUsed: [], ...over,
+  };
+}
+
+export function experiment(id: string, over: Partial<Experiment> = {}): Experiment {
+  return {
+    id, workspaceId: WID, title: `Experiment ${id}`, question: null, sourceNodeId: null, template: null, plan: null,
+    script: null, params: {}, packages: [], reportedMetrics: null, createdBy: 'u1', createdAt: t, updatedAt: t, runs: [],
+    card: null, planActionId: null, ...over,
+  };
+}
+
+export function workspace(id: string, over: Partial<Workspace> = {}): Workspace {
+  return {
+    id, name: `Workspace ${id}`, description: null, settings: {}, ownerId: 'u1', myRole: 'OWNER', createdAt: t, updatedAt: t,
+    ...over,
   };
 }
 

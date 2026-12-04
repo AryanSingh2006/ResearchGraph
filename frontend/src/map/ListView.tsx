@@ -75,7 +75,7 @@ export default function ListView({ map, tags }: { map: MapSnapshot; tags: Tag[] 
         <ul className="grid flex-1 auto-rows-min gap-3 overflow-y-auto p-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
           {rows.map((n) => {
             const active = selection.includes(n.id);
-            const colour = NODE_COLORS[n.type] ?? '#94a3b8';
+            const colour = NODE_COLORS[n.type] ?? NODE_COLORS.PAGE;
             return (
               <li key={n.id}>
                 <button
@@ -88,7 +88,7 @@ export default function ListView({ map, tags }: { map: MapSnapshot; tags: Tag[] 
                   <span aria-hidden="true" className="absolute inset-y-0 left-0 w-[3px]" style={{ background: colour }} />
                   <div className="flex items-center justify-between gap-2 text-[11px] text-fg-subtle">
                     <span className="flex min-w-0 items-center gap-1.5">
-                      <span className="font-semibold uppercase tracking-[0.06em]" style={{ color: colour }}>{label(n.type)}</span>
+                      <span className="font-semibold uppercase tracking-[0.06em]">{label(n.type)}</span>
                       {n.topicId && <span className="truncate">/ {topicName.get(n.topicId) ?? ''}</span>}
                     </span>
                     <span className="flex shrink-0 items-center gap-2"><Importance value={n.importance} />{timeAgo(n.updatedAt)}</span>

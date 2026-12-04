@@ -72,7 +72,7 @@ export function LinkEdge(props: EdgeProps<LinkFlowEdge>) {
   const { edge, canEdit, onDecide, onSelect, onDelete } = data;
   const suggested = edge.status === 'SUGGESTED';
   const text = edge.label || edge.type.toLowerCase().replace(/_/g, ' ');
-  const stroke = selected ? 'var(--rg-accent)' : suggested ? 'var(--rg-edge-suggested)' : 'var(--rg-edge)';
+  const stroke = selected ? 'var(--rg-accent)' : suggested ? 'var(--rg-warning)' : 'var(--rg-edge)';
   return (
     <>
       <BaseEdge

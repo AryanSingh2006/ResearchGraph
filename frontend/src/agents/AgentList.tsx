@@ -47,7 +47,7 @@ function AgentCard({ agent }: { agent: Agent }) {
       <p className="mt-2.5 flex flex-wrap gap-x-3 text-xs text-fg-subtle">
         <span>Score <span className="font-medium tabular-nums text-fg">{formatNumber(agent.score, 2)}</span></span>
         <span>{agent.ratedActions} rated</span>
-        {agent.openActions > 0 && <span className="text-info">{agent.openActions} open</span>}
+        {agent.openActions > 0 && <span className="text-running-text">{agent.openActions} open</span>}
       </p>
       <div className="mt-2.5 space-y-1.5">
         {agent.taskScores.map((s) => (

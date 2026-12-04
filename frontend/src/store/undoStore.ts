@@ -13,6 +13,8 @@ export interface UndoNotice {
   id: number;
   text: string;
   error: boolean;
+  /** Which step just went through, so the notice can offer the opposite one. */
+  done?: 'undo' | 'redo';
 }
 
 interface UndoState {
@@ -36,7 +38,7 @@ interface UndoState {
 
 const LIMIT = 50;
 let noticeId = 0;
-const notice = (text: string, error = false): UndoNotice => ({ id: ++noticeId, text, error });
+const notice = (text: string, error = false, done?: 'undo' | 'redo'): UndoNotice => ({ id: ++noticeId, text, error, done });
 const reason = (e: unknown) => (e instanceof Error && e.message ? `: ${e.message}` : '');
 // presses made while an undo or redo is still running wait their turn instead of getting lost
 let queue: Promise<void> = Promise.resolve();
@@ -59,7 +61,7 @@ export const useUndoStore = create<UndoState>()((set, get) => ({
     set({ past: past.slice(0, -1), busy: true });
     try {
       await entry.undo();
-      set((s) => ({ future: [...s.future, entry], notice: notice(`Undone: ${entry.label}`) }));
+      set((s) => ({ future: [...s.future, entry], notice: notice(`Undone: ${entry.label}`, false, 'undo') }));
     } catch (e) {
       set({ notice: notice(`Could not undo ${entry.label}${reason(e)}`, true) });
     } finally {
@@ -76,7 +78,7 @@ export const useUndoStore = create<UndoState>()((set, get) => ({
     set({ future: future.slice(0, -1), busy: true });
     try {
       await entry.redo();
-      set((s) => ({ past: [...s.past, entry].slice(-LIMIT), notice: notice(`Redone: ${entry.label}`) }));
+      set((s) => ({ past: [...s.past, entry].slice(-LIMIT), notice: notice(`Redone: ${entry.label}`, false, 'redo') }));
     } catch (e) {
       set({ notice: notice(`Could not redo ${entry.label}${reason(e)}`, true) });
     } finally {

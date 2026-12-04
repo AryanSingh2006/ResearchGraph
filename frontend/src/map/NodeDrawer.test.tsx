@@ -1,9 +1,9 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http as mock, HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
-import type { NodeDetail } from '../api/types';
-import { nodeDetail, tag, topic, WID } from '../test/fixtures';
+import type { Action, NodeDetail } from '../api/types';
+import { action, nodeDetail, tag, topic, WID } from '../test/fixtures';
 import { renderApp } from '../test/render';
 import { server } from '../test/server';
 import { useUiStore } from '../store/uiStore';
@@ -11,11 +11,12 @@ import NodeDrawer from './NodeDrawer';
 
 const base = `/api/v1/workspaces/${WID}`;
 
-function serve(detail: NodeDetail) {
+function serve(detail: NodeDetail, actions: Action[] = []) {
   const requests: { method: string; path: string; body: unknown }[] = [];
   let current = detail;
   server.use(
     mock.get(`${base}/nodes/n1`, () => HttpResponse.json(current)),
+    mock.get(`${base}/actions`, () => HttpResponse.json(actions)),
     mock.get(`${base}/tags`, () => HttpResponse.json([tag('t1', 'regularisation'), tag('t2', 'baseline')])),
     mock.all(`${base}/*`, async ({ request }) => {
       const body = request.method === 'GET' || request.method === 'DELETE' ? null : await request.json();
@@ -85,6 +86,27 @@ describe('node drawer', () => {
     await waitFor(() => expect(requests).toContainEqual({ method: 'DELETE', path: '/nodes/n1', body: null }));
     expect(confirm).not.toHaveBeenCalled();
     expect(useUiStore.getState().openNodeId).toBeNull();
+    // the drawer is gone, so the outcome and the way back come in a toast
+    const told = await screen.findByRole('status');
+    expect(told).toHaveTextContent(/^Deleted "/);
+    expect(within(told).getByRole('button', { name: 'Undo' })).toBeInTheDocument();
+  });
+
+  it('does not offer a second summary while the Reader is still on this node', async () => {
+    const summarising = action('a1', { taskType: 'SUMMARISE', status: 'RUNNING', payload: { nodeIds: ['n1'] } });
+    serve(nodeDetail('n1', { title: 'Dropout paper' }), [summarising]);
+    renderApp(<NodeDrawer nodeId="n1" topics={[]} />);
+    expect(await screen.findByRole('button', { name: 'Reader is summarising…' })).toBeDisabled();
+  });
+
+  it('offers a summary again once the earlier one has finished', async () => {
+    const requests = serve(nodeDetail('n1', { title: 'Dropout paper' }),
+      [action('a1', { taskType: 'SUMMARISE', status: 'DONE', payload: { nodeIds: ['n1'] } }),
+        action('a2', { taskType: 'SUMMARISE', status: 'RUNNING', payload: { nodeIds: ['n2'] } })]);
+    renderApp(<NodeDrawer nodeId="n1" topics={[]} />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Summarise with Reader' }));
+    await waitFor(() => expect(requests).toContainEqual(
+      { method: 'POST', path: '/tasks', body: { taskType: 'SUMMARISE', nodeIds: ['n1'] } }));
   });
 
   it('is read-only for viewers', async () => {

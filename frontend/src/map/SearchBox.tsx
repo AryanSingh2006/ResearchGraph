@@ -56,7 +56,7 @@ export default function SearchBox() {
         }}
         onFocus={() => setOpen(true)}
         onKeyDown={(e) => e.key === 'Escape' && setOpen(false)}
-        className="h-8 w-full rounded-lg border border-border bg-surface-2 pl-8.5 pr-9 text-[13px] text-fg placeholder:text-fg-faint transition-[border-color,background-color,box-shadow] duration-150 hover:border-border-strong focus:border-accent focus:bg-surface focus:outline-none focus:ring-3 focus:ring-ring [&::-webkit-search-cancel-button]:hidden"
+        className="h-8 w-full rounded-lg border border-border bg-surface-2 pl-8.5 pr-9 text-[13px] text-fg placeholder:text-fg-subtle transition-[border-color,background-color,box-shadow] duration-150 hover:border-border-strong focus:border-accent focus:bg-surface focus:outline-none focus:ring-3 focus:ring-ring [&::-webkit-search-cancel-button]:hidden"
       />
       {!text && <span className="pointer-events-none absolute right-2 top-1/2 hidden -translate-y-1/2 md:block"><Kbd>/</Kbd></span>}
       {open && query.length >= 2 && (
@@ -74,7 +74,7 @@ export default function SearchBox() {
                 <Item key={n.id} onClick={() => pick(() => jumpToNode(n.id))}
                   icon={<span className="block h-2 w-2 rounded-full" style={{ background: NODE_COLORS[n.type] ?? 'var(--rg-fg-faint)' }} />}>
                   <span className="min-w-0 flex-1 truncate">{n.title}</span>
-                  <span className="shrink-0 text-[11px] text-fg-faint">{label(n.type)}</span>
+                  <span className="shrink-0 text-[11px] text-fg-subtle">{label(n.type)}</span>
                 </Item>
               ))}
             </Group>
@@ -111,7 +111,7 @@ export default function SearchBox() {
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="py-1 [&+&]:border-t [&+&]:border-border">
-      <p className="px-2.5 pb-1 pt-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-fg-faint">{title}</p>
+      <p className="px-2.5 pb-1 pt-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-fg-subtle">{title}</p>
       <ul>{children}</ul>
     </div>
   );

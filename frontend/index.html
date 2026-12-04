@@ -3,7 +3,8 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#f7f8fa" />
+    <meta name="theme-color" content="#f7f8f8" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <title>ResearchGraph</title>
     <script>
       // set the theme before the first paint so the page never flashes the wrong colours;
@@ -15,7 +16,7 @@
           var root = document.documentElement;
           root.classList.toggle('dark', dark);
           root.style.colorScheme = dark ? 'dark' : 'light';
-          document.querySelector('meta[name="theme-color"]').setAttribute('content', dark ? '#0c0f14' : '#f7f8fa');
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', dark ? '#010102' : '#f7f8f8');
         } catch (e) {}
       })();
     </script>

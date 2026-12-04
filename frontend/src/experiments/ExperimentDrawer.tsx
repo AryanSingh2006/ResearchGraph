@@ -68,7 +68,7 @@ export default function ExperimentDrawer({ experimentId }: { experimentId: strin
               </details>
             )}
             {x.runs.length === 0 && waiting.length === 0 && (
-              <p className="mt-3 flex items-center gap-2 rounded-lg bg-info-soft px-3 py-2 text-xs text-info">
+              <p className="mt-3 flex items-center gap-2 rounded-lg bg-running-soft px-3 py-2 text-xs text-running-text">
                 <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-current" />
                 The Planner and EnvSetup are preparing the first run.
               </p>

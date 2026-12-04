@@ -14,4 +14,9 @@ export const keys = {
   suggestions: (wid: string, xid: string) => ['suggestions', wid, xid] as const,
   templates: ['templates'] as const,
   memory: (wid: string) => ['memory', wid] as const,
+  timeline: (wid: string) => ['timeline', wid] as const,
+  members: (wid: string) => ['members', wid] as const,
+  shareLinks: (wid: string) => ['share-links', wid] as const,
+  shared: (token: string) => ['shared', token] as const,
+  telegram: ['telegram'] as const,
 };

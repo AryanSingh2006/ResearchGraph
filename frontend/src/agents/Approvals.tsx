@@ -6,6 +6,7 @@ import { Avatar, Button, EmptyState, ErrorText, Field, Modal, TextArea } from '.
 import { ListSkeleton } from './Feed';
 import { formatNumber, label, timeAgo } from '../lib/format';
 import { useWorkspaceInfo } from '../lib/workspaceContext';
+import { toast } from '../store/toastStore';
 
 export default function Approvals() {
   const { wid } = useWorkspaceInfo();
@@ -50,10 +51,10 @@ export function ApprovalCard({ action }: { action: Action }) {
       {action.redirected && <p className="mt-2 text-xs text-warning">Redirected: {String(action.payload?.instructions ?? '')}</p>}
       {canEdit ? (
         <div className="mt-3.5 flex flex-wrap gap-2">
-          <Button size="sm" disabled={busy} onClick={() => approve.mutate(action.id)}><CheckIcon size={14} />Approve</Button>
+          <Button size="sm" disabled={busy} onClick={() => approve.mutate(action.id, { onSuccess: () => toast.success(`Approved: ${label(action.taskType).toLowerCase()}`) })}><CheckIcon size={14} />Approve</Button>
           <Button size="sm" variant="secondary" disabled={busy} onClick={() => setRedirecting(true)}>Redirect</Button>
           <Button size="sm" variant="ghost" className="hover:bg-danger-soft! hover:text-danger-text!" disabled={busy}
-            onClick={() => reject.mutate(action.id)}><CloseIcon size={14} />Reject</Button>
+            onClick={() => reject.mutate(action.id, { onSuccess: () => toast.info(`Rejected: ${label(action.taskType).toLowerCase()}`) })}><CloseIcon size={14} />Reject</Button>
         </div>
       ) : (
         <p className="mt-3 text-xs text-fg-subtle">An editor or the owner decides on this.</p>
@@ -123,7 +124,12 @@ export function RedirectDialog({ action, onClose }: { action: Action; onClose: (
       return;
     }
     setJsonError(null);
-    redirect.mutate({ id: action.id, instructions: instructions.trim(), payload }, { onSuccess: onClose });
+    redirect.mutate({ id: action.id, instructions: instructions.trim(), payload }, {
+      onSuccess: () => {
+        toast.success('Sent back with your instructions');
+        onClose();
+      },
+    });
   };
 
   return (

@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { get, post } from './client';
 import { keys } from './keys';
-import type { Action, Agent, Json, TaskRequest } from './types';
+import type { Action, ActionStatus, Agent, Json, TaskRequest, TaskType } from './types';
 
 const ws = (wid: string) => `/workspaces/${wid}`;
 
@@ -14,6 +14,14 @@ export function useActions(wid: string) {
     queryKey: keys.actions(wid),
     queryFn: () => get<Action[]>(`${ws(wid)}/actions`, { limit: 100 }),
   });
+}
+
+const OPEN: ActionStatus[] = ['QUEUED', 'WAITING_APPROVAL', 'RUNNING'];
+
+/** True while a task of this type that includes the node has not finished; the backend refuses a second one. */
+export function nodeBusy(actions: Action[] | undefined, taskType: TaskType, nodeId: string): boolean {
+  return (actions ?? []).some((a) => a.taskType === taskType && OPEN.includes(a.status)
+    && (a.payload as { nodeIds?: string[] } | null)?.nodeIds?.includes(nodeId) === true);
 }
 
 /** Puts a changed action into the cached list (newest first) and keeps the list short. */

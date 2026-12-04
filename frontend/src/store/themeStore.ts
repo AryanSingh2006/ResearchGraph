@@ -3,7 +3,7 @@ import { create } from 'zustand';
 export type Theme = 'light' | 'dark';
 
 export const THEME_KEY = 'rg.theme';
-const META_COLOURS: Record<Theme, string> = { light: '#f7f8fa', dark: '#0c0f14' };
+const META_COLOURS: Record<Theme, string> = { light: '#f7f8f8', dark: '#010102' };
 
 /** The saved choice wins; without one we follow the operating system. Same rule as the script in index.html. */
 export function initialTheme(): Theme {

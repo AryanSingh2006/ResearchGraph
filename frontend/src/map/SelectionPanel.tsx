@@ -9,7 +9,9 @@ import { Button, ErrorText, IconButton, Input, Modal, SectionTitle, Select } fro
 import { label, NODE_COLORS } from '../lib/format';
 import { useMediaQuery } from '../lib/useMediaQuery';
 import { useWorkspaceInfo } from '../lib/workspaceContext';
+import { toast } from '../store/toastStore';
 import { useUiStore } from '../store/uiStore';
+import { useUndoStore } from '../store/undoStore';
 
 export const LINK_TYPES = ['RELATED', 'SUPPORTS', 'CONTRADICTS', 'EXTENDS', 'USES', 'CITES'];
 const NEW_TOPIC = '__new';
@@ -146,7 +148,7 @@ function LinkSection({ nodes, map }: { nodes: NodeSummary[]; map: MapSnapshot })
               <span className="min-w-0 flex-1 truncate text-fg-muted">
                 {e.status === 'SUGGESTED' && <span className="text-warning">suggested: </span>}
                 {e.label || label(e.type)}
-                <span className="text-fg-faint"> ({e.sourceId === a.id ? `${a.title} to ${b.title}` : `${b.title} to ${a.title}`})</span>
+                <span className="text-fg-subtle"> ({e.sourceId === a.id ? `${a.title} to ${b.title}` : `${b.title} to ${a.title}`})</span>
               </span>
               <Button variant="ghost" size="xs" loading={remove.isPending} aria-label={`Delete link ${e.label || label(e.type)}`}
                 onClick={() => remove.mutate({ nodeIds: [], edgeIds: [e.id] })}>
@@ -240,15 +242,17 @@ const AGENT_TASKS: { type: TaskType; text: string }[] = [
 function AgentSection({ ids }: { ids: string[] }) {
   const { wid } = useWorkspaceInfo();
   const submit = useSubmitTask(wid);
-  const [sent, setSent] = useState<TaskType | null>(null);
   return (
     <section>
       <SectionTitle>Ask the agents</SectionTitle>
       <div className="flex flex-wrap gap-2">
         {AGENT_TASKS.map((t) => (
           <Button key={t.type} variant="secondary" size="sm" disabled={submit.isPending}
-            onClick={() => submit.mutate({ taskType: t.type, nodeIds: ids }, { onSuccess: () => setSent(t.type) })}>
-            <SparkleIcon size={14} />{sent === t.type ? 'Sent to the team' : t.text}
+            onClick={() => submit.mutate({ taskType: t.type, nodeIds: ids }, {
+              onSuccess: () => toast.success(`Sent to the agents: ${t.text.toLowerCase()}`,
+                { label: 'View feed', onClick: () => useUiStore.getState().setPanelTab('feed') }),
+            })}>
+            <SparkleIcon size={14} />{t.text}
           </Button>
         ))}
       </div>
@@ -265,7 +269,11 @@ function DeleteSection({ ids }: { ids: string[] }) {
       <Button variant="ghost" size="sm" className="text-danger-text! hover:bg-danger-soft!" loading={remove.isPending}
         onClick={() => {
           useUiStore.getState().setSelection([]);
-          remove.mutate({ nodeIds: ids, edgeIds: [] });
+          // this panel closes with the selection, so the outcome is told in a toast
+          remove.mutate({ nodeIds: ids, edgeIds: [] }, {
+            onSuccess: () => toast.success(`Deleted ${ids.length} nodes`, { label: 'Undo', onClick: () => void useUndoStore.getState().undo() }),
+            onError: (e) => toast.error('Could not delete the nodes', e),
+          });
         }}>
         <TrashIcon size={14} />Delete {ids.length} nodes
       </Button>

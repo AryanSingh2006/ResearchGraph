@@ -19,5 +19,15 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
     css: false,
+    // e2e/ holds the Playwright journey, which runs in a real browser through `npm run e2e`
+    exclude: ['node_modules', 'dist', 'e2e'],
+    coverage: {
+      provider: 'v8',
+      include: ['src/**/*.{ts,tsx}'],
+      exclude: ['src/**/*.test.{ts,tsx}', 'src/test/**', 'src/main.tsx', 'src/vite-env.d.ts'],
+      reporter: ['text-summary', 'html'],
+      // a few points under what was measured in phase 10, so coverage cannot quietly drop
+      thresholds: { lines: 78, statements: 76, functions: 74, branches: 65 },
+    },
   },
 });

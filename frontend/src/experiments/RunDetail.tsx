@@ -46,7 +46,7 @@ export default function RunDetail({ runId }: { runId: string }) {
           {active ? 'Live log' : 'Log'}
         </p>
         <pre ref={logRef} aria-label="Run log"
-          className="max-h-72 overflow-auto rounded-lg border border-black/20 bg-code-bg p-3 font-mono text-[11px] leading-relaxed text-code-fg">
+          className="max-h-72 overflow-auto rounded-lg border border-border bg-code-bg p-3 font-mono text-[11px] leading-relaxed text-code-fg">
           {text || (active ? 'Waiting for output...' : 'No output')}
         </pre>
       </div>

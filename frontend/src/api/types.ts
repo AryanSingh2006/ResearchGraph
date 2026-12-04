@@ -142,6 +142,37 @@ export interface NodeUpdate {
   clearTopic?: boolean;
 }
 
+// ---- timeline
+export type MapEventType =
+  | 'NODE_CREATED' | 'NODE_UPDATED' | 'NODE_DELETED' | 'NODE_TAGS_SET'
+  | 'EDGE_CREATED' | 'EDGE_UPDATED' | 'EDGE_ACCEPTED' | 'EDGE_REJECTED' | 'EDGE_DELETED'
+  | 'TOPIC_CREATED' | 'TOPIC_UPDATED' | 'TOPIC_DELETED'
+  | 'TAG_CREATED' | 'TAG_DELETED'
+  | 'NOTE_CREATED' | 'NOTE_UPDATED' | 'NOTE_DELETED';
+
+export interface TimelineActor {
+  kind: 'USER' | 'AGENT';
+  id: string;
+  name: string | null;
+}
+
+/** One map change. The payload holds only what the change set (see the backend services for each type). */
+export interface TimelineEvent {
+  id: number;
+  eventType: MapEventType;
+  entityType: string;
+  entityId: string | null;
+  /** null when the user or agent has been deleted since. */
+  actor: TimelineActor | null;
+  payload: Json;
+  createdAt: string;
+}
+
+export interface TimelinePage {
+  events: TimelineEvent[];
+  nextAfterId: number | null;
+}
+
 // ---- agents
 export type AgentRole =
   | 'READER' | 'SCOUT' | 'LIBRARIAN' | 'LINKER' | 'PLANNER' | 'ENV_SETUP' | 'RUNNER' | 'DEBUGGER' | 'CRITIC';
@@ -358,4 +389,44 @@ export interface FeedMessage<T = unknown> {
   type: string;
   workspaceId: string;
   data: T;
+}
+
+// ---- sharing
+export interface Member {
+  userId: string;
+  email: string;
+  displayName: string;
+  role: WorkspaceRole;
+  joinedAt: string;
+}
+
+export interface ShareLink {
+  id: string;
+  token: string;
+  path: string;
+  expiresAt: string | null;
+  revoked: boolean;
+  createdAt: string;
+}
+
+export interface SharedWorkspace {
+  workspaceId: string;
+  name: string;
+  description: string | null;
+  expiresAt: string | null;
+  map: MapSnapshot;
+}
+
+// ---- notifications
+export interface TelegramStatus {
+  enabled: boolean;
+  botUsername: string | null;
+  linked: boolean;
+  linkedAt: string | null;
+}
+
+export interface TelegramLinkCode {
+  code: string;
+  url: string;
+  expiresAt: string;
 }

@@ -2,17 +2,19 @@ import type {
   ButtonHTMLAttributes, HTMLAttributes, InputHTMLAttributes, ReactNode, RefObject, SelectHTMLAttributes, TextareaHTMLAttributes,
 } from 'react';
 import { useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { AlertIcon, CloseIcon } from './icons';
 
 type Variant = 'primary' | 'secondary' | 'danger' | 'ghost' | 'subtle';
 type Size = 'xs' | 'sm' | 'md';
 
+// hover and press styles sit behind `enabled:` so a disabled button never reacts to the pointer
 const variants: Record<Variant, string> = {
-  primary: 'bg-accent text-accent-fg shadow-xs hover:bg-accent-hover disabled:opacity-50 disabled:hover:bg-accent',
-  secondary: 'border border-border bg-surface text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:opacity-50',
-  danger: 'bg-danger text-white shadow-xs hover:brightness-110 disabled:opacity-50',
-  ghost: 'text-fg-muted hover:bg-surface-2 hover:text-fg disabled:opacity-40',
-  subtle: 'bg-surface-2 text-fg hover:bg-surface-3 disabled:opacity-50',
+  primary: 'bg-accent text-accent-fg enabled:hover:bg-accent-hover enabled:active:bg-accent-pressed',
+  secondary: 'border border-border bg-surface text-fg enabled:hover:border-border-strong enabled:hover:bg-surface-2',
+  danger: 'bg-error text-accent-fg enabled:hover:brightness-110 enabled:active:brightness-95',
+  ghost: 'text-fg-muted enabled:hover:bg-surface-2 enabled:hover:text-fg',
+  subtle: 'bg-surface-2 text-fg enabled:hover:bg-surface-3',
 };
 
 const sizes: Record<Size, string> = {
@@ -21,7 +23,7 @@ const sizes: Record<Size, string> = {
   md: 'h-9 px-3.5 text-sm gap-2 rounded-lg',
 };
 
-const pressable = 'inline-flex shrink-0 items-center justify-center whitespace-nowrap font-medium select-none transition-[background-color,border-color,color,box-shadow,transform,filter] duration-150 active:scale-[0.97] disabled:cursor-not-allowed disabled:active:scale-100';
+const pressable = 'inline-flex shrink-0 items-center justify-center whitespace-nowrap font-medium select-none transition-[background-color,border-color,color,box-shadow,transform,filter,opacity] duration-150 enabled:active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-45 aria-busy:cursor-progress';
 
 export function Button({ variant = 'primary', size = 'md', loading = false, className = '', children, disabled, ...props }:
   ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: Size; loading?: boolean }) {
@@ -39,11 +41,16 @@ export function Button({ variant = 'primary', size = 'md', loading = false, clas
   );
 }
 
-/** Square button for a single icon; always give it an aria-label. */
-export function IconButton({ variant = 'ghost', size = 'md', className = '', ...props }:
-  ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: Size }) {
+/** Square button for a single icon; always give it an aria-label. While loading the icon becomes a spinner. */
+export function IconButton({ variant = 'ghost', size = 'md', loading = false, className = '', children, disabled, ...props }:
+  ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: Size; loading?: boolean }) {
   const box = size === 'md' ? 'h-9 w-9 rounded-lg' : size === 'sm' ? 'h-8 w-8 rounded-md' : 'h-7 w-7 rounded-md';
-  return <button type="button" className={`${pressable} ${box} ${variants[variant]} ${className}`} {...props} />;
+  return (
+    <button type="button" className={`${pressable} ${box} ${variants[variant]} ${className}`}
+      disabled={disabled || loading} aria-busy={loading || undefined} {...props}>
+      {loading ? <SpinnerIcon /> : children}
+    </button>
+  );
 }
 
 export function Field({ label, error, hint, children }: { label: string; error?: string; hint?: string; children: ReactNode }) {
@@ -51,13 +58,13 @@ export function Field({ label, error, hint, children }: { label: string; error?:
     <label className="block">
       <span className="mb-1.5 block text-[13px] font-medium text-fg">{label}</span>
       {children}
-      {error ? <span className="mt-1.5 block text-xs text-danger-text">{error}</span>
+      {error ? <span className="mt-1.5 block text-xs text-error-text">{error}</span>
         : hint && <span className="mt-1.5 block text-xs text-fg-subtle">{hint}</span>}
     </label>
   );
 }
 
-export const inputClass = 'w-full rounded-lg border border-border bg-surface px-3 text-sm text-fg shadow-xs placeholder:text-fg-faint transition-[border-color,box-shadow] duration-150 hover:border-border-strong focus:border-accent focus:outline-none focus:ring-3 focus:ring-ring disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-fg-muted aria-invalid:border-danger';
+export const inputClass = 'w-full rounded-lg border border-border bg-surface px-3 text-sm text-fg placeholder:text-fg-subtle transition-[border-color,box-shadow,background-color] duration-150 enabled:hover:border-border-strong focus:border-accent focus:outline-none focus:ring-3 focus:ring-ring disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-fg-faint aria-invalid:border-error aria-invalid:focus:ring-error/30 aria-busy:cursor-progress';
 
 export function Input(props: InputHTMLAttributes<HTMLInputElement>) {
   return <input {...props} className={`${inputClass} h-9 ${props.className ?? ''}`} />;
@@ -68,7 +75,7 @@ export function TextArea(props: TextareaHTMLAttributes<HTMLTextAreaElement>) {
 }
 
 // a neutral grey chevron reads fine on both themes
-const chevron = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%238692a4' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\")";
+const chevron = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%238a8f98' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\")";
 
 export function Select(props: SelectHTMLAttributes<HTMLSelectElement>) {
   return (
@@ -86,7 +93,7 @@ export function ErrorText({ error }: { error: unknown }) {
   }
   const message = error instanceof Error ? error.message : String(error);
   return (
-    <p role="alert" className="flex items-start gap-2 rounded-lg border border-danger/20 bg-danger-soft px-3 py-2 text-[13px] text-danger-text animate-fade-in">
+    <p role="alert" className="flex items-start gap-2 rounded-lg bg-error-soft px-3 py-2 text-[13px] text-error-text animate-fade-in">
       <AlertIcon size={15} className="mt-0.5 shrink-0" />
       <span className="min-w-0 break-words">{message}</span>
     </p>
@@ -96,12 +103,13 @@ export function ErrorText({ error }: { error: unknown }) {
 export type Tone = 'neutral' | 'accent' | 'success' | 'warning' | 'danger' | 'info';
 
 export const toneClass: Record<Tone, string> = {
-  neutral: 'bg-surface-2 text-fg-muted ring-border',
+  neutral: 'bg-surface-3 text-fg-muted ring-border',
   accent: 'bg-accent-soft text-accent-text ring-accent/20',
-  success: 'bg-success-soft text-success ring-success/20',
-  warning: 'bg-warning-soft text-warning ring-warning/25',
-  danger: 'bg-danger-soft text-danger-text ring-danger/20',
-  info: 'bg-info-soft text-info ring-info/20',
+  success: 'bg-success-soft text-success-text ring-success/20',
+  warning: 'bg-warning-soft text-warning-text ring-warning/25',
+  danger: 'bg-error-soft text-error-text ring-error/20',
+  // DESIGN.md has no separate info colour: informational uses running
+  info: 'bg-running-soft text-running-text ring-running/20',
 };
 
 export function Badge({ children, className = '', tone, dot = false }:
@@ -144,7 +152,8 @@ export function Modal({ title, description, onClose, children, footer, wide = fa
       document.body.style.overflow = overflow;
     };
   }, [onClose]);
-  return (
+  // Rendered into <body>: inside the header (backdrop-filter) "fixed" would be relative to the header, not the window.
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-overlay backdrop-blur-[2px] animate-fade-in md:items-center md:p-6"
       onClick={onClose}>
       <div
@@ -165,11 +174,12 @@ export function Modal({ title, description, onClose, children, footer, wide = fa
         {footer && <div className="flex justify-end gap-2 border-t border-border bg-surface-2/50 px-5 py-3">{footer}</div>}
         <div className="pb-[env(safe-area-inset-bottom)] md:hidden" />
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
-function SpinnerIcon({ size = 14 }: { size?: number }) {
+export function SpinnerIcon({ size = 14 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" className="animate-spin" aria-hidden="true">
       <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" strokeOpacity="0.2" strokeWidth="3" />
@@ -182,7 +192,7 @@ export function Spinner({ label = 'Loading' }: { label?: string }) {
   return (
     <div role="status" className="flex items-center justify-center gap-2.5 p-6 text-[13px] text-fg-subtle animate-fade-in">
       <span className="text-accent"><SpinnerIcon size={16} /></span>
-      <span>{label}...</span>
+      <span>{label}…</span>
     </div>
   );
 }
@@ -196,7 +206,7 @@ export function EmptyState({ icon, title, children, action, className = '' }:
   return (
     <div className={`flex flex-col items-center justify-center px-6 py-10 text-center animate-fade-in ${className}`}>
       {icon && (
-        <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-surface text-fg-subtle shadow-xs">
+        <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-surface-2 text-fg-subtle">
           {icon}
         </div>
       )}
@@ -239,7 +249,7 @@ export function Avatar({ name, className = '' }: { name: string; className?: str
 }
 
 export function Count({ children, tone = 'neutral' }: { children: ReactNode; tone?: 'neutral' | 'warning' | 'accent' }) {
-  const cls = tone === 'warning' ? 'bg-warning text-white dark:text-black' : tone === 'accent' ? 'bg-accent text-accent-fg' : 'bg-surface-3 text-fg-muted';
+  const cls = tone === 'warning' ? 'bg-warning-soft text-warning-text' : tone === 'accent' ? 'bg-accent text-accent-fg' : 'bg-surface-3 text-fg-muted';
   return <span className={`inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1.5 text-[10px] font-semibold tabular-nums ${cls}`}>{children}</span>;
 }
 
@@ -249,6 +259,7 @@ export interface TabItem<T extends string> {
   icon?: ReactNode;
   count?: number;
   countTone?: 'neutral' | 'warning' | 'accent';
+  disabled?: boolean;
 }
 
 /** One tab style for the whole app: "underline" for panels, "segmented" for view switchers. */
@@ -256,12 +267,12 @@ export function Tabs<T extends string>({ items, value, onChange, variant = 'unde
   { items: TabItem<T>[]; value: T; onChange: (id: T) => void; variant?: 'underline' | 'segmented'; label?: string; className?: string }) {
   if (variant === 'segmented') {
     return (
-      <div role="tablist" aria-label={label} className={`inline-flex items-center gap-0.5 rounded-lg bg-surface-2 p-0.5 ring-1 ring-inset ring-border ${className}`}>
+      <div role="tablist" aria-label={label} className={`inline-flex items-center gap-0.5 rounded-lg bg-surface-2 p-0.5 ${className}`}>
         {items.map((t) => {
           const active = t.id === value;
           return (
-            <button key={t.id} type="button" role="tab" aria-selected={active} onClick={() => onChange(t.id)}
-              className={`inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-[13px] font-medium transition-all duration-150 ${active ? 'bg-surface text-fg shadow-xs ring-1 ring-border' : 'text-fg-subtle hover:text-fg'}`}>
+            <button key={t.id} type="button" role="tab" aria-selected={active} disabled={t.disabled} onClick={() => onChange(t.id)}
+              className={`inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-[13px] font-medium transition-[background-color,color] duration-150 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-45 ${active ? 'bg-surface-4 text-fg' : 'text-fg-subtle enabled:hover:bg-surface-3 enabled:hover:text-fg'}`}>
               {t.icon}
               {t.label}
             </button>
@@ -275,8 +286,8 @@ export function Tabs<T extends string>({ items, value, onChange, variant = 'unde
       {items.map((t) => {
         const active = t.id === value;
         return (
-          <button key={t.id} type="button" role="tab" aria-selected={active} onClick={() => onChange(t.id)}
-            className={`relative inline-flex h-10 shrink-0 items-center gap-1.5 px-2 text-[13px] font-medium transition-colors after:absolute after:inset-x-1 after:-bottom-px after:h-0.5 after:rounded-full after:transition-colors ${active ? 'text-fg after:bg-accent' : 'text-fg-subtle after:bg-transparent hover:text-fg'}`}>
+          <button key={t.id} type="button" role="tab" aria-selected={active} disabled={t.disabled} onClick={() => onChange(t.id)}
+            className={`relative inline-flex h-10 shrink-0 items-center gap-1.5 px-2 text-[13px] font-medium transition-colors after:absolute after:inset-x-1 after:-bottom-px after:h-0.5 after:rounded-full after:transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-45 ${active ? 'text-fg after:bg-accent' : 'text-fg-subtle after:bg-transparent enabled:hover:text-fg enabled:hover:after:bg-border-strong'}`}>
             {t.icon}
             {t.label}
             {!!t.count && <Count tone={t.countTone}>{t.count}</Count>}
@@ -297,11 +308,12 @@ export function MenuPanel({ children, className = '', align = 'right' }: { child
   );
 }
 
-export function MenuItem({ onClick, children, icon, danger = false }: { onClick: () => void; children: ReactNode; icon?: ReactNode; danger?: boolean }) {
+export function MenuItem({ onClick, children, icon, danger = false, disabled = false, loading = false }:
+  { onClick: () => void; children: ReactNode; icon?: ReactNode; danger?: boolean; disabled?: boolean; loading?: boolean }) {
   return (
-    <button type="button" role="menuitem" onClick={onClick}
-      className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] transition-colors ${danger ? 'text-danger-text hover:bg-danger-soft' : 'text-fg hover:bg-surface-2'}`}>
-      {icon && <span className="text-fg-subtle">{icon}</span>}
+    <button type="button" role="menuitem" onClick={onClick} disabled={disabled || loading} aria-busy={loading || undefined}
+      className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-45 ${danger ? 'text-error-text enabled:hover:bg-error-soft focus-visible:bg-error-soft' : 'text-fg enabled:hover:bg-surface-2 focus-visible:bg-surface-2'}`}>
+      {(icon || loading) && <span className="flex text-fg-subtle">{loading ? <SpinnerIcon size={15} /> : icon}</span>}
       {children}
     </button>
   );

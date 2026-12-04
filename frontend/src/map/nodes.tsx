@@ -33,7 +33,7 @@ function Handles() {
 
 export function ResearchNode({ data, selected }: NodeProps<ResearchFlowNode>) {
   const { node, tags } = data;
-  const color = NODE_COLORS[node.type] ?? '#64748b';
+  const color = NODE_COLORS[node.type] ?? NODE_COLORS.PAGE;
   return (
     <div
       className={`group relative overflow-hidden rounded-xl border bg-surface text-left transition-[box-shadow,border-color] duration-150 ${selected ? 'border-accent shadow-card ring-3 ring-ring' : 'border-border shadow-xs hover:border-border-strong hover:shadow-card'}`}
@@ -43,7 +43,7 @@ export function ResearchNode({ data, selected }: NodeProps<ResearchFlowNode>) {
       <Handles />
       <div className="py-2.5 pl-3.5 pr-3">
         <div className="mb-1 flex items-center justify-between gap-2">
-          <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.06em]" style={{ color }}>
+          <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-fg-subtle">
             <span className="h-1.5 w-1.5 rounded-full" style={{ background: color }} />
             {label(node.type)}
           </span>
@@ -59,13 +59,16 @@ export function ResearchNode({ data, selected }: NodeProps<ResearchFlowNode>) {
                 {t.name}
               </span>
             ))}
-            {tags.length > 4 && <span className="px-1 text-[10px] text-fg-faint">+{tags.length - 4}</span>}
+            {tags.length > 4 && <span className="px-1 text-[10px] text-fg-subtle">+{tags.length - 4}</span>}
           </div>
         )}
       </div>
     </div>
   );
 }
+
+// topic colours are CSS variables, so transparency is mixed in rather than appended as hex alpha
+const mix = (colour: string, percent: number) => `color-mix(in srgb, ${colour} ${percent}%, transparent)`;
 
 export type TopicNodeData = {
   name: string;
@@ -89,13 +92,13 @@ export function TopicGroupNode({ data }: NodeProps<TopicFlowNode>) {
       style={{
         width: data.width,
         height: data.height,
-        borderColor: dropTarget ? color : leaving ? 'var(--rg-warning)' : `${color}66`,
-        background: dropTarget ? `${color}1f` : leaving ? 'transparent' : `${color}0d`,
+        borderColor: dropTarget ? color : leaving ? 'var(--rg-warning)' : mix(color, 40),
+        background: dropTarget ? mix(color, 12) : leaving ? 'transparent' : mix(color, 5),
       }}
     >
       <span className={`topic-handle ml-3 mt-2 inline-flex items-center gap-1.5 rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${data.canEdit ? 'cursor-grab active:cursor-grabbing' : ''}`}
         title={data.canEdit ? 'Drag to move the whole topic' : undefined}
-        style={{ color, background: `${color}1a` }}>
+        style={{ color, background: mix(color, 10) }}>
         <span className="h-1.5 w-1.5 rounded-full" style={{ background: color }} />
         {data.name}
       </span>

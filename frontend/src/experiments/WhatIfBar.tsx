@@ -49,7 +49,7 @@ export default function WhatIfBar({ specs, base, preset, busy, error, onRun }: P
                 aria-invalid={!!errors[s.name] || undefined}
                 className={`${inputClass} h-8 tabular-nums ${changed ? 'border-accent/50' : ''}`}
               />
-              <span className={`mt-1 block ${errors[s.name] ? 'text-danger-text' : 'text-fg-faint'}`}>
+              <span className={`mt-1 block ${errors[s.name] ? 'text-danger-text' : 'text-fg-subtle'}`}>
                 {errors[s.name] ?? `${s.min} to ${s.max}`}
               </span>
             </label>

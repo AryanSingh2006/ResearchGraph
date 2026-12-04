@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { toast } from '../store/toastStore';
 import { useUndoStore } from '../store/undoStore';
 
 const editable = (target: EventTarget | null) =>
@@ -25,20 +26,22 @@ export function useUndoShortcut(enabled: boolean) {
   }, [enabled]);
 }
 
-/** A short line saying what an undo did, or why it could not. */
+/** Shows what an undo or redo did, or why it could not, as a toast that offers the opposite step. */
 export default function UndoNotice() {
   const notice = useUndoStore((s) => s.notice);
   const dismiss = useUndoStore((s) => s.dismiss);
   useEffect(() => {
     if (!notice) return;
-    const timer = setTimeout(dismiss, notice.error ? 5000 : 2200);
-    return () => clearTimeout(timer);
+    if (notice.error) {
+      toast.error(notice.text);
+    } else if (notice.done === 'undo') {
+      toast.info(notice.text, { label: 'Redo', onClick: () => void useUndoStore.getState().redo() });
+    } else if (notice.done === 'redo') {
+      toast.info(notice.text, { label: 'Undo', onClick: () => void useUndoStore.getState().undo() });
+    } else {
+      toast.info(notice.text);
+    }
+    dismiss();
   }, [notice, dismiss]);
-  if (!notice) return null;
-  return (
-    <div key={notice.id} role="status"
-      className={`pointer-events-none absolute bottom-12 left-1/2 z-40 -translate-x-1/2 whitespace-nowrap rounded-lg border bg-elevated px-3 py-1.5 text-xs font-medium shadow-pop animate-pop-in ${notice.error ? 'border-danger/40 text-danger-text' : 'border-border text-fg'}`}>
-      {notice.text}
-    </div>
-  );
+  return null;
 }

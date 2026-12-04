@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 
-export type View = 'graph' | 'topic' | 'list';
+export type View = 'graph' | 'topic' | 'list' | 'timeline';
 export type MobileTab = 'map' | 'agents' | 'experiments';
 export type PanelTab = 'feed' | 'approvals' | 'agents' | 'experiments';
 
