@@ -114,7 +114,8 @@ Follow the numbers 1 to 6.
 
 So far there is the database, the backend API (auth, workspaces and sharing, the research map, the agent engine
 with approvals and live feed, the language-model agents, and the experiment loop with the runner) and the web app.
-Docker images for the backend and the web app come later; for now both run from source.
+The steps below run both from source; to run everything in containers, see
+[Run everything in Docker](#run-everything-in-docker).
 
 Needs: Docker Desktop, JDK 21 (`JAVA_HOME` pointing at it) and Node.js 20 or newer for the web app.
 Run every command from the repo root (the folder with `docker-compose.yml`).
@@ -206,6 +207,32 @@ The backend reads `.env` from the folder it is started in, which is always the r
 5. Run the tests: see [Testing](#testing).
 
 To wipe the local database and start fresh: `docker compose down -v`.
+
+## Run everything in Docker
+
+`docker-compose.prod.yml` builds and starts the database, backend, runner and web app (served by nginx), and
+publishes only the web app. It reads `POSTGRES_PASSWORD`, `JWT_SECRET` and `GEMINI_API_KEY` from `.env`. There is
+no local model in this setup; to try it without a Gemini key, set `PROD_LLM_PROVIDER=canned` (fixed answers).
+
+```powershell
+docker compose -f docker-compose.prod.yml up -d --build
+```
+
+Open `http://localhost` (set `WEB_PORT` in `.env` if port 80 is taken). Useful commands:
+
+```powershell
+docker compose -f docker-compose.prod.yml ps
+```
+
+```powershell
+docker compose -f docker-compose.prod.yml logs -f backend
+```
+
+```powershell
+docker compose -f docker-compose.prod.yml down
+```
+
+`down` keeps the data; add `-v` to delete it.
 
 ## Testing
 

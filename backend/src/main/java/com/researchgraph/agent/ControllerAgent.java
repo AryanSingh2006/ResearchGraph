@@ -15,6 +15,7 @@ import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
 import java.util.random.RandomGenerator;
@@ -42,7 +43,7 @@ public class ControllerAgent {
     private final ExperimentRepository experimentRepository;
     private final ExperimentRunRepository runRepository;
     private final AgentProperties properties;
-    private final RandomGenerator random = RandomGenerator.getDefault();
+    private final RandomGenerator random = new Random();
 
     private static final Set<TaskType> ONE_AT_A_TIME =
             EnumSet.of(TaskType.SUMMARISE, TaskType.FIND_SOURCES, TaskType.CLUSTER, TaskType.SUGGEST_LINKS);

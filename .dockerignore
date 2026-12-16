@@ -1,0 +1,7 @@
+# used by backend/Dockerfile: send only what it copies, never .env
+*
+!backend/mvnw
+!backend/pom.xml
+!backend/.mvn
+!backend/src
+!samples
