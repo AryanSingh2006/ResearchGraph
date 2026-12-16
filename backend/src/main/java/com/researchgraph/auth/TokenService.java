@@ -35,6 +35,8 @@ public class TokenService {
 
     public TokenResponse issue(User user) {
         Instant now = Instant.now();
+
+        //Creates the JWT claims(payload data) that will be included in the access token
         JwtClaimsSet claims = JwtClaimsSet.builder()
                 .issuer("researchgraph")
                 .subject(user.getId().toString())
@@ -42,14 +44,21 @@ public class TokenService {
                 .issuedAt(now)
                 .expiresAt(now.plus(properties.accessTtl()))
                 .build();
+        //Generates and signs the JWT access token using the configured encoder and claims
         String accessToken = jwtEncoder
                 .encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims))
                 .getTokenValue();
 
+        //Create a 32 byte container
         byte[] bytes = new byte[32];
+
+        //Fill the array with the array with the secure random value
         RANDOM.nextBytes(bytes);
+
+        //convert those random bytes into a URL-safe string without padding so it's clean and safe to send
         String refreshToken = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
 
+        //Creating refresh token object and saving it to the db
         RefreshToken stored = new RefreshToken();
         stored.setUserId(user.getId());
         stored.setTokenHash(hash(refreshToken));
@@ -61,7 +70,16 @@ public class TokenService {
 
     public static String hash(String token) {
         try {
-            byte[] digest = MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.UTF_8));
+            //Select the hashing algo
+            MessageDigest messageDigest = MessageDigest.getInstance("SHA-256");
+
+            //Convert the string token into the bytes
+            byte[] tokenBytes = token.getBytes(StandardCharsets.UTF_8);
+
+            //Generate the hash of the byte tokens using the SHA_256 algo
+            byte[] digest = messageDigest.digest(tokenBytes);
+
+            //Convert the byte array into the hexadecimal String (so it is easier to store and compare in the db table)
             return HexFormat.of().formatHex(digest);
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException("SHA-256 is always available in the JDK", e);

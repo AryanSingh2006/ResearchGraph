@@ -31,4 +31,10 @@ public class Workspace extends BaseEntity {
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(nullable = false)
     private Map<String, Object> settings = new HashMap<>();
+
+    public Workspace(UUID ownerId, String name, String description){
+      this.ownerId = ownerId;
+      this.name = name;
+      this.description = description;
+    }
 }

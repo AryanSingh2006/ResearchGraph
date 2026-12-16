@@ -38,17 +38,15 @@ public class WorkspaceService {
     @Transactional
     public WorkspaceResponse create(WorkspaceRequest request) {
         UUID userId = CurrentUser.id();
-        Workspace workspace = new Workspace();
-        workspace.setOwnerId(userId);
-        workspace.setName(request.name().trim());
-        workspace.setDescription(request.description());
+
+        //Creating the Workspace object and saving it to the db
+        Workspace workspace = new Workspace(userId, request.name().trim(), request.description());
         workspaceRepository.saveAndFlush(workspace);
 
-        WorkspaceMember owner = new WorkspaceMember();
-        owner.setWorkspaceId(workspace.getId());
-        owner.setUserId(userId);
-        owner.setRole(WorkspaceRole.OWNER);
+        //Creating the Relation between the workspace and the owner(user that created the workspace)
+        WorkspaceMember owner = new WorkspaceMember(workspace.getId(), userId, WorkspaceRole.OWNER);
         memberRepository.save(owner);
+
         agentRegistry.ensureTeam(workspace.getId());
         return WorkspaceResponse.from(workspace, WorkspaceRole.OWNER);
     }

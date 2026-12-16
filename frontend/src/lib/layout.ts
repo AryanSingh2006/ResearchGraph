@@ -2,7 +2,8 @@ import type { NodeSummary, Topic } from '../api/types';
 
 // 220 rather than the 240 in DESIGN.md (range 200 to 320): maps saved so far were laid out for 220
 export const NODE_WIDTH = 220;
-export const NODE_HEIGHT = 88;
+// tall enough for a two-line title, two lines of summary and the meta row
+export const NODE_HEIGHT = 120;
 const GAP_X = 40;
 const GAP_Y = 40;
 const COLUMNS = 3;

@@ -27,4 +27,10 @@ public class WorkspaceMember extends BaseEntity {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 16)
     private WorkspaceRole role;
+
+    public WorkspaceMember(UUID workspaceId, UUID userId, WorkspaceRole role){
+      this.workspaceId = workspaceId;
+      this.userId = userId;
+      this.role = role;
+    }
 }

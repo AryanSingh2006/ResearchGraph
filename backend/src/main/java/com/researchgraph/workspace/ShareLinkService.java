@@ -28,6 +28,7 @@ public class ShareLinkService {
     private final WorkspaceRepository workspaceRepository;
     private final MapSnapshotService mapSnapshotService;
 
+    //Gets the workspace shared link, newest first
     @PreAuthorize("@workspaceAccess.isOwner(#workspaceId)")
     @Transactional(readOnly = true)
     public List<ShareLinkResponse> list(UUID workspaceId) {
@@ -36,6 +37,7 @@ public class ShareLinkService {
                 .toList();
     }
 
+    //Make a new shareLink for this workspace using a secure random token which is url safe encode
     @PreAuthorize("@workspaceAccess.isOwner(#workspaceId)")
     @Transactional
     public ShareLinkResponse create(UUID workspaceId, Integer expiresInDays) {
@@ -51,12 +53,14 @@ public class ShareLinkService {
         return ShareLinkResponse.from(shareLinkRepository.saveAndFlush(link));
     }
 
+    //Turns the link off, revoke = true and saving it in the db
     @PreAuthorize("@workspaceAccess.isOwner(#workspaceId)")
     @Transactional
     public void revoke(UUID workspaceId, UUID linkId) {
         ShareLink link = shareLinkRepository.findByIdAndWorkspaceId(linkId, workspaceId)
                 .orElseThrow(() -> ApiException.notFound("Share link not found"));
         link.setRevoked(true);
+        shareLinkRepository.save(link);
     }
 
     /** Public, no login: the workspace and its read-only map. */
@@ -66,6 +70,7 @@ public class ShareLinkService {
         ShareLink link = shareLinkRepository.findByTokenAndRevokedFalse(token)
                 .filter(found -> found.getExpiresAt() == null || found.getExpiresAt().isAfter(now))
                 .orElseThrow(() -> ApiException.notFound(NOT_FOUND));
+
         Workspace workspace = workspaceRepository.findById(link.getWorkspaceId())
                 .orElseThrow(() -> ApiException.notFound(NOT_FOUND));
         return new SharedWorkspaceResponse(workspace.getId(), workspace.getName(), workspace.getDescription(),

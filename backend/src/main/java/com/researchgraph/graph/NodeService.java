@@ -40,6 +40,7 @@ public class NodeService {
     private final GraphLookup lookup;
     private final MapEventService events;
 
+    //List all the node present in the particular workspace(type, topicId, tagId are optional if not provided it will show all the nodes in that workspace)
     @PreAuthorize("@workspaceAccess.canView(#workspaceId)")
     @Transactional(readOnly = true)
     public List<NodeSummary> list(UUID workspaceId, NodeType type, UUID topicId, UUID tagId) {

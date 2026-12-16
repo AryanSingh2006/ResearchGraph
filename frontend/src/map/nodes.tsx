@@ -80,6 +80,11 @@ function NodeCard({ data, selected, dragging }: NodeProps<ResearchFlowNode>) {
         <TypeTile type={node.type} />
         <p className="line-clamp-2 min-w-0 break-words text-node-title text-fg" title={node.title}>{node.title}</p>
       </div>
+      {node.summary && (
+        <p className="mt-0.5 line-clamp-2 min-w-0 break-words pl-[34px] text-caption text-fg-muted" title={node.summary}>
+          {node.summary}
+        </p>
+      )}
       <div className="mt-auto flex items-center gap-1.5 pl-[34px] text-caption text-fg-subtle">
         <span className="min-w-0 truncate">{meta}</span>
         <Importance value={node.importance} />

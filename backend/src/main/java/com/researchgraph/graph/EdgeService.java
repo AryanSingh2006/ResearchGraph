@@ -31,6 +31,7 @@ public class EdgeService {
     private final MapEventService events;
     private final ApplicationEventPublisher publisher;
 
+    //List all the edge present in the workspace
     @PreAuthorize("@workspaceAccess.canView(#workspaceId)")
     @Transactional(readOnly = true)
     public List<EdgeResponse> list(UUID workspaceId, EdgeStatus status) {

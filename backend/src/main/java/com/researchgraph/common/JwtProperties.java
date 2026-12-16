@@ -13,9 +13,13 @@ import org.springframework.validation.annotation.Validated;
 @Validated
 @ConfigurationProperties("researchgraph.jwt")
 public record JwtProperties(
-        @NotNull @Size(min = 32, message = "JWT_SECRET must be set in .env and be at least 32 characters") String secret,
-        @NotNull Duration accessTtl,
-        @NotNull Duration refreshTtl) {
+        @NotNull
+        @Size(min = 32, message = "JWT_SECRET must be set in .env and be at least 32 characters")
+        String secret,
+        @NotNull
+        Duration accessTtl,
+        @NotNull
+        Duration refreshTtl) {
 
     public SecretKey key() {
         return new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256");
