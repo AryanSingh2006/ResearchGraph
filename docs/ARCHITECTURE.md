@@ -374,7 +374,7 @@ implementation:
 | Provider | Chat model | Embedding model | Notes |
 |---|---|---|---|
 | `ollama` (default) | `qwen2.5:1.5b` | `nomic-embed-text` (768 numbers) | Local, CPU only, in Docker. `OLLAMA_CHAT_MODEL` / `OLLAMA_EMBED_MODEL` to change |
-| `gemini` | `gemini-2.5-flash` | `gemini-embedding-001` asked for 768 numbers | Cloud, needs `GEMINI_API_KEY`; the key goes in a header, never in a URL |
+| `gemini` | `gemini-3.5-flash-lite` | `gemini-embedding-001` asked for 768 numbers | Cloud, needs `GEMINI_API_KEY`; the key goes in a header, never in a URL |
 
 - **What each agent asks the model**
 

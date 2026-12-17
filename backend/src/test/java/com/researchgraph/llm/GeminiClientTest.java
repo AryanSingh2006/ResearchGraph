@@ -49,6 +49,19 @@ class GeminiClientTest {
     }
 
     @Test
+    void newerModelsGetAThinkingLevelInsteadOfABudget() {
+        GeminiClient newer = client("secret-key", "gemini-3.5-flash-lite");
+        server.expect(requestTo("https://gemini/v1beta/models/gemini-3.5-flash-lite:generateContent"))
+                .andExpect(jsonPath("$.generationConfig.thinkingConfig.thinkingLevel").value("minimal"))
+                .andExpect(jsonPath("$.generationConfig.thinkingConfig.thinkingBudget").doesNotExist())
+                .andRespond(withSuccess("{\"candidates\": [{\"content\": {\"parts\": [{\"text\": \"ok\"}]}}]}",
+                        MediaType.APPLICATION_JSON));
+
+        assertThat(newer.generate("s", "p", 10)).isEqualTo("ok");
+        server.verify();
+    }
+
+    @Test
     void blockedAnswerIsUnavailable() {
         server.expect(requestTo("https://gemini/v1beta/models/gemini-2.5-flash:generateContent"))
                 .andRespond(withSuccess("{\"promptFeedback\": {\"blockReason\": \"SAFETY\"}}", MediaType.APPLICATION_JSON));
@@ -95,9 +108,13 @@ class GeminiClientTest {
     }
 
     private GeminiClient client(String key) {
+        return client(key, "gemini-2.5-flash");
+    }
+
+    private GeminiClient client(String key, String chatModel) {
         LlmProperties props = new LlmProperties("gemini", Duration.ofSeconds(5),
                 new LlmProperties.Ollama("http://ollama", "qwen2.5:1.5b", "nomic-embed-text", 4096),
-                new LlmProperties.Gemini("https://gemini", key, "gemini-2.5-flash", "gemini-embedding-001"));
+                new LlmProperties.Gemini("https://gemini", key, chatModel, "gemini-embedding-001"));
         RestClient.Builder builder = RestClient.builder().baseUrl("https://gemini");
         server = MockRestServiceServer.bindTo(builder).build();
         return new GeminiClient(props, builder.build(), new AiQuota(new RateLimitProperties(1, 1, 100, 100)));

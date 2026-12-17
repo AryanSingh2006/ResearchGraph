@@ -44,7 +44,7 @@ public class GeminiClient implements LlmClient {
         Map<String, Object> config = new HashMap<>(Map.of("temperature", 0.2, "maxOutputTokens", maxTokens));
         if (settings.chatModel().contains("flash")) {
             // flash models "think" first, which would eat the token budget of short answers
-            config.put("thinkingConfig", Map.of("thinkingBudget", 0));
+            config.put("thinkingConfig", leastThinking(settings.chatModel()));
         }
         JsonNode answer = call(settings.chatModel() + ":generateContent", Map.of(
                 "systemInstruction", Map.of("parts", List.of(Map.of("text", system))),
@@ -58,6 +58,14 @@ public class GeminiClient implements LlmClient {
         StringBuilder text = new StringBuilder();
         parts.forEach(part -> text.append(part.path("text").asText("")));
         return text.toString().strip();
+    }
+
+    /** 2.5 models take a token budget; later ones take a level and reject a budget of zero. */
+    private static Map<String, Object> leastThinking(String model) {
+        if (model.startsWith("gemini-2.5")) {
+            return Map.of("thinkingBudget", 0);
+        }
+        return Map.of("thinkingLevel", model.contains("flash-lite") ? "minimal" : "low");
     }
 
     @Override

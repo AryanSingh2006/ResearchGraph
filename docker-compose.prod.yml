@@ -36,7 +36,7 @@ services:
       # no local model on a small server: "gemini", or "canned" to try it without a key
       LLM_PROVIDER: ${PROD_LLM_PROVIDER:-gemini}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
-      GEMINI_CHAT_MODEL: ${GEMINI_CHAT_MODEL:-gemini-2.5-flash}
+      GEMINI_CHAT_MODEL: ${GEMINI_CHAT_MODEL:-gemini-3.5-flash-lite}
       GEMINI_EMBED_MODEL: ${GEMINI_EMBED_MODEL:-gemini-embedding-001}
       TELEGRAM_BOT_TOKEN: ${PROD_TELEGRAM_BOT_TOKEN:-}
     mem_limit: 768m
