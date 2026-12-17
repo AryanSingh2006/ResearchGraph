@@ -37,7 +37,10 @@ import org.testcontainers.containers.PostgreSQLContainer;
         "researchgraph.fetch.allow-private-hosts=true",
         // cut-offs that fit the fake model's hashed word vectors
         "researchgraph.workers.cluster-similarity=0.3",
-        "researchgraph.workers.link-similarity=0.3"})
+        "researchgraph.workers.link-similarity=0.3",
+        // tests create many users from one address; RateLimitApiTest sets low limits itself
+        "researchgraph.rate-limit.login-per-minute=100000",
+        "researchgraph.rate-limit.register-per-hour=100000"})
 @AutoConfigureMockMvc
 @Import(FakeLlmConfig.class)
 public abstract class ApiTestBase {

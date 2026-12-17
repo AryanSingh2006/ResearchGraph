@@ -30,6 +30,8 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-researchgraph}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+      # trust the address headers set by Caddy and nginx, so limits apply to the real client
+      SERVER_FORWARD_HEADERS_STRATEGY: native
       RUNNER_URL: http://runner:8000
       # no local model on a small server: "gemini", or "canned" to try it without a key
       LLM_PROVIDER: ${PROD_LLM_PROVIDER:-gemini}

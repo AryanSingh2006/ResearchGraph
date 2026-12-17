@@ -44,7 +44,8 @@ import org.testcontainers.containers.PostgreSQLContainer;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "researchgraph.jwt.secret=test-secret-that-is-at-least-32-characters-long",
         "researchgraph.agents.run-inline=false",
-        "researchgraph.agents.explore-rate=0"})
+        "researchgraph.agents.explore-rate=0",
+        "researchgraph.rate-limit.register-per-hour=100000"})
 @Import(FakeLlmConfig.class)
 class LiveFeedTest {
 

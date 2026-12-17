@@ -1,6 +1,7 @@
 package com.researchgraph.llm;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.researchgraph.ratelimit.AiQuota;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -22,18 +23,20 @@ public class GeminiClient implements LlmClient {
 
     private final LlmProperties.Gemini settings;
     private final RestClient http;
+    private final AiQuota quota;
 
     @Autowired
-    public GeminiClient(LlmProperties properties, RestClient.Builder builder) {
+    public GeminiClient(LlmProperties properties, RestClient.Builder builder, AiQuota quota) {
         this(properties, builder
                 .baseUrl(properties.gemini().baseUrl())
                 .requestFactory(OllamaClient.timeouts(properties))
-                .build());
+                .build(), quota);
     }
 
-    GeminiClient(LlmProperties properties, RestClient http) {
+    GeminiClient(LlmProperties properties, RestClient http, AiQuota quota) {
         this.settings = properties.gemini();
         this.http = http;
+        this.quota = quota;
     }
 
     @Override
@@ -95,6 +98,7 @@ public class GeminiClient implements LlmClient {
         if (settings.apiKey() == null || settings.apiKey().isBlank()) {
             throw new LlmUnavailableException("GEMINI_API_KEY is not set");
         }
+        quota.acquire();
         try {
             JsonNode answer = http.post().uri("/v1beta/models/" + modelAndMethod)
                     .header("x-goog-api-key", settings.apiKey())

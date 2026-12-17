@@ -211,7 +211,9 @@ To wipe the local database and start fresh: `docker compose down -v`.
 ## Run everything in Docker
 
 `docker-compose.prod.yml` builds and starts the database, backend, runner and web app (served by nginx), with
-Caddy in front as the only published service. It reads `POSTGRES_PASSWORD`, `JWT_SECRET` and `GEMINI_API_KEY` from `.env`. There is
+Caddy in front as the only published service. Login and registration are limited per client address, and Gemini
+calls are capped for the whole app (`researchgraph.rate-limit` in `application.yml`).
+It reads `POSTGRES_PASSWORD`, `JWT_SECRET` and `GEMINI_API_KEY` from `.env`. There is
 no local model in this setup; to try it without a Gemini key, set `PROD_LLM_PROVIDER=canned` (fixed answers).
 
 ```powershell

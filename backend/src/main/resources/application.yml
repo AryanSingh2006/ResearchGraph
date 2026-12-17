@@ -30,6 +30,13 @@ server:
   port: 8080
 
 researchgraph:
+  rate-limit:
+    # per client address
+    login-per-minute: 10
+    register-per-hour: 5
+    # Gemini calls, shared by everyone
+    ai-per-minute: 10
+    ai-per-day: 200
   llm:
     provider: ${LLM_PROVIDER:ollama}
     # CPU generation is slow; a long summary can take minutes

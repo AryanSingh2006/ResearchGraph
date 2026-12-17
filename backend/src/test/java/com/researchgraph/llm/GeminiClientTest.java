@@ -12,6 +12,8 @@ import java.time.Duration;
 import java.util.Collections;
 import java.util.List;
 import java.util.stream.IntStream;
+import com.researchgraph.ratelimit.AiQuota;
+import com.researchgraph.ratelimit.RateLimitProperties;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
@@ -98,7 +100,7 @@ class GeminiClientTest {
                 new LlmProperties.Gemini("https://gemini", key, "gemini-2.5-flash", "gemini-embedding-001"));
         RestClient.Builder builder = RestClient.builder().baseUrl("https://gemini");
         server = MockRestServiceServer.bindTo(builder).build();
-        return new GeminiClient(props, builder.build());
+        return new GeminiClient(props, builder.build(), new AiQuota(new RateLimitProperties(1, 1, 100, 100)));
     }
 
     private static String embeddings(int count) {
