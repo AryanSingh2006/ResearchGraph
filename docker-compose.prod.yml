@@ -63,12 +63,25 @@ services:
   web:
     build: ./frontend
     restart: unless-stopped
-    ports:
-      - "${WEB_PORT:-80}:80"
     mem_limit: 64m
     depends_on:
       backend:
         condition: service_healthy
+
+  # The only service open to the outside. With a domain in SITE_ADDRESS it gets and renews
+  # the certificate itself; with the default ":80" it serves plain HTTP.
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    command: caddy reverse-proxy --from ${SITE_ADDRESS:-:80} --to web:80
+    ports:
+      - "${WEB_PORT:-80}:80"
+      - "443:443"
+    volumes:
+      - caddy_data:/data
+    mem_limit: 64m
+    depends_on:
+      - web
 
 networks:
   default:
@@ -77,3 +90,4 @@ networks:
 
 volumes:
   pgdata:
+  caddy_data:

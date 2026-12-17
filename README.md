@@ -210,15 +210,16 @@ To wipe the local database and start fresh: `docker compose down -v`.
 
 ## Run everything in Docker
 
-`docker-compose.prod.yml` builds and starts the database, backend, runner and web app (served by nginx), and
-publishes only the web app. It reads `POSTGRES_PASSWORD`, `JWT_SECRET` and `GEMINI_API_KEY` from `.env`. There is
+`docker-compose.prod.yml` builds and starts the database, backend, runner and web app (served by nginx), with
+Caddy in front as the only published service. It reads `POSTGRES_PASSWORD`, `JWT_SECRET` and `GEMINI_API_KEY` from `.env`. There is
 no local model in this setup; to try it without a Gemini key, set `PROD_LLM_PROVIDER=canned` (fixed answers).
 
 ```powershell
 docker compose -f docker-compose.prod.yml up -d --build
 ```
 
-Open `http://localhost` (set `WEB_PORT` in `.env` if port 80 is taken). Useful commands:
+Open `http://localhost` (set `WEB_PORT` in `.env` if port 80 is taken). On a server with a domain name pointing
+to it and ports 80 and 443 open, set `SITE_ADDRESS` to that name to serve over HTTPS. Useful commands:
 
 ```powershell
 docker compose -f docker-compose.prod.yml ps
