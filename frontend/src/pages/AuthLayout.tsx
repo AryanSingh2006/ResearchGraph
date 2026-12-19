@@ -31,7 +31,7 @@ export default function AuthLayout({ title, subtitle, children }: { title: strin
         </div>
 
         <p className="mt-10 text-caption text-fg-subtle">
-          Runs on a laptop CPU with 8 GB of RAM, language models included.
+          Built with Spring Boot, React and PostgreSQL. Experiments run in an isolated container.
         </p>
       </section>
 
