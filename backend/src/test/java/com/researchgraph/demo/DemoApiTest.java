@@ -34,7 +34,7 @@ class DemoApiTest extends ApiTestBase {
         getAs(demo, "/api/v1/auth/me").andExpect(status().isOk())
                 .andExpect(jsonPath("$.displayName").value(org.hamcrest.Matchers.startsWith("Demo visitor ")));
         getAs(demo, "/api/v1/workspaces/{id}", workspace[0]).andExpect(status().isOk())
-                .andExpect(jsonPath("$.role").value("OWNER"));
+                .andExpect(jsonPath("$.myRole").value("OWNER"));
         getAs(demo, "/api/v1/workspaces/{id}/nodes", workspace[0]).andExpect(jsonPath("$.length()").value(3));
         getAs(demo, "/api/v1/workspaces/{id}/experiments", workspace[0]).andExpect(jsonPath("$.length()").value(1));
         assertThat(jdbc.queryForObject("select is_demo from users where id = ?", Boolean.class, demo.id())).isTrue();

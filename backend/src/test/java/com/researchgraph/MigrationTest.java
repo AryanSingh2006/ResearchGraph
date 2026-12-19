@@ -31,6 +31,6 @@ class MigrationTest extends PostgresTestBase {
         Integer applied = jdbc.queryForObject(
                 "select count(*) from databasechangelog where exectype = 'EXECUTED'", Integer.class);
 
-        assertThat(applied).isEqualTo(12);
+        assertThat(applied).isEqualTo(13);
     }
 }
