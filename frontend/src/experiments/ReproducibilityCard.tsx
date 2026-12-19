@@ -12,7 +12,7 @@ const verdictTone: Record<string, Tone> = {
 export default function ReproducibilityCard({ card }: { card: Card | null }) {
   if (!card || card.status === 'NO_SUCCESSFUL_RUN') {
     return (
-      <p className="flex items-center gap-2.5 rounded-xl border border-dashed border-border-strong px-4 py-3 text-body-sm text-fg-subtle">
+      <p data-demo="repro-wait" className="flex items-center gap-2.5 rounded-xl border border-dashed border-border-strong px-4 py-3 text-body-sm text-fg-subtle">
         <ShieldCheckIcon size={16} className="shrink-0" />
         The card appears after the first successful run.
       </p>
@@ -20,7 +20,7 @@ export default function ReproducibilityCard({ card }: { card: Card | null }) {
   }
   const packages = card.environment?.packages ?? {};
   return (
-    <section className="rounded-xl border border-border bg-surface" aria-label="Reproducibility card">
+    <section className="rounded-xl border border-border bg-surface" aria-label="Reproducibility card" data-demo="repro">
       <div className="flex min-h-12 flex-wrap items-center gap-2 border-b border-border px-4 py-2.5">
         <ShieldCheckIcon size={16} className="text-fg-subtle" />
         <h2 className="text-title-sm text-fg">Reproducibility card</h2>

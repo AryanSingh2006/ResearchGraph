@@ -62,7 +62,7 @@ function NodeCard({ data, selected, dragging }: NodeProps<ResearchFlowNode>) {
 
   if (level === 'mid') {
     return (
-      <div className={`rg-card flex items-start gap-3 p-3 ${state}`} title={node.title}
+      <div className={`rg-card flex items-start gap-3 p-3 ${state}`} title={node.title} data-demo="node"
         style={{ width: NODE_WIDTH, height: NODE_HEIGHT }}>
         <Handles />
         <TypeTile type={node.type} size={28} />
@@ -74,7 +74,7 @@ function NodeCard({ data, selected, dragging }: NodeProps<ResearchFlowNode>) {
   // the source says more than the time for a link; nodes without one show when they last changed
   const meta = `${label(node.type)} · ${hostOf(node.url) ?? timeAgo(node.updatedAt)}`;
   return (
-    <div className={`rg-card flex flex-col p-3 ${state}`} style={{ width: NODE_WIDTH, height: NODE_HEIGHT }}>
+    <div className={`rg-card flex flex-col p-3 ${state}`} data-demo="node" style={{ width: NODE_WIDTH, height: NODE_HEIGHT }}>
       <Handles />
       <div className="flex min-h-0 items-start gap-2.5">
         <TypeTile type={node.type} />

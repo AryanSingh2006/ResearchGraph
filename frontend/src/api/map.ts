@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { del, get, patch, post, put } from './client';
 import { currentId, recordUndo, useUndoStore } from '../store/undoStore';
+import { completeDemoStep } from '../lib/demoGuide';
 import { keys } from './keys';
 import type {
   Edge, MapSnapshot, NodeCreate, NodeDetail, NodeSummary, NodeUpdate, Note, NoteKind, SearchResponse, Tag, Topic,
@@ -282,6 +283,7 @@ export function useCreateEdge(wid: string) {
     try {
       const edge = await post<Edge>(`${ws(wid)}/edges`, body);
       undo.done(edge);
+      completeDemoStep('link');
       return edge;
     } catch (e) {
       undo.failed();
@@ -296,6 +298,7 @@ export function useDecideEdge(wid: string) {
     mutationFn: ({ id, accept }: { id: string; accept: boolean }) =>
       post<Edge>(`${ws(wid)}/edges/${id}/${accept ? 'accept' : 'reject'}`),
     onSuccess: (edge) => {
+      if (edge.status === 'ACCEPTED') completeDemoStep('link');
       qc.setQueryData<MapSnapshot>(keys.map(wid), (map) =>
         map && {
           ...map,

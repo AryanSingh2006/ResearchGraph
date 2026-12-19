@@ -138,7 +138,7 @@ export default function WorkspacePage() {
           )}
           <WorkspaceMenu workspace={workspace.data!} />
           {desktop && (
-            <Button variant={ui.panelOpen ? 'subtle' : 'secondary'} size="sm" aria-pressed={ui.panelOpen}
+            <Button variant={ui.panelOpen ? 'subtle' : 'secondary'} size="sm" data-demo="agents-toggle" aria-pressed={ui.panelOpen}
               aria-label={ui.panelOpen ? 'Hide agents' : 'Show agents'} title={ui.panelOpen ? 'Hide agents panel' : 'Show agents panel'}
               onClick={() => ui.setPanelOpen(!ui.panelOpen)}>
               <PanelRightIcon size={16} />

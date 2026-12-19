@@ -37,7 +37,7 @@ export default function ExperimentList() {
       <ul className="divide-y divide-border">
         {experiments.data?.map((x) => (
           <li key={x.id}>
-            <button type="button" onClick={() => open(x.id)}
+            <button type="button" data-demo="experiment-row" onClick={() => open(x.id)}
               className="group flex w-full gap-3 px-4 py-3 text-left transition-colors hover:bg-surface-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent">
               <div className="min-w-0 flex-1">
                 <div className="flex min-h-5 items-center justify-between gap-2">

@@ -383,6 +383,8 @@ export interface TabItem<T extends string> {
   count?: number;
   countTone?: 'neutral' | 'warning' | 'accent';
   disabled?: boolean;
+  /** Marks the tab for the demo guide's pointer. */
+  demo?: string;
 }
 
 /** One tab style for the whole app: "underline" for panels, "segmented" for view switchers. */
@@ -395,7 +397,7 @@ export function Tabs<T extends string>({ items, value, onChange, variant = 'unde
         {items.map((t) => {
           const active = t.id === value;
           return (
-            <button key={t.id} type="button" role="tab" aria-selected={active} tabIndex={active ? 0 : -1} disabled={t.disabled} onClick={() => onChange(t.id)}
+            <button key={t.id} type="button" role="tab" aria-selected={active} tabIndex={active ? 0 : -1} disabled={t.disabled} data-demo={t.demo} onClick={() => onChange(t.id)}
               className={`inline-flex h-7 pointer-coarse:h-11 items-center gap-1.5 rounded-md px-2.5 text-label transition-[background-color,color] duration-150 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-45 ${active ? 'bg-surface-4 text-fg' : 'text-fg-subtle enabled:hover:bg-surface-3 enabled:hover:text-fg'}`}>
               {t.icon}
               {t.label}
@@ -411,7 +413,7 @@ export function Tabs<T extends string>({ items, value, onChange, variant = 'unde
       {items.map((t) => {
         const active = t.id === value;
         return (
-          <button key={t.id} type="button" role="tab" aria-selected={active} tabIndex={active ? 0 : -1} disabled={t.disabled} onClick={() => onChange(t.id)}
+          <button key={t.id} type="button" role="tab" aria-selected={active} tabIndex={active ? 0 : -1} disabled={t.disabled} data-demo={t.demo} onClick={() => onChange(t.id)}
             className={`relative inline-flex h-10 pointer-coarse:h-11 shrink-0 items-center gap-1.5 px-2 text-label transition-colors after:absolute after:inset-x-1 after:-bottom-px after:h-0.5 after:rounded-full after:transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-45 ${active ? 'text-fg after:bg-accent' : 'text-fg-subtle after:bg-transparent enabled:hover:text-fg enabled:hover:after:bg-border-strong'}`}>
             {t.icon}
             {t.label}
@@ -447,10 +449,10 @@ export function MenuLabel({ children }: { children: ReactNode }) {
   return <p className="px-2.5 pb-1 pt-1.5 text-caption text-fg-subtle">{children}</p>;
 }
 
-export function MenuItem({ onClick, children, icon, danger = false, disabled = false, loading = false }:
-  { onClick: () => void; children: ReactNode; icon?: ReactNode; danger?: boolean; disabled?: boolean; loading?: boolean }) {
+export function MenuItem({ onClick, children, icon, danger = false, disabled = false, loading = false, demo }:
+  { onClick: () => void; children: ReactNode; icon?: ReactNode; danger?: boolean; disabled?: boolean; loading?: boolean; demo?: string }) {
   return (
-    <button type="button" role="menuitem" onClick={onClick} disabled={disabled || loading} aria-busy={loading || undefined}
+    <button type="button" role="menuitem" onClick={onClick} disabled={disabled || loading} aria-busy={loading || undefined} data-demo={demo}
       className={`flex h-8 w-full items-center gap-2.5 rounded-md px-2.5 text-left text-body-sm pointer-coarse:h-11 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-45 ${danger ? 'text-error-text enabled:hover:bg-error-soft focus-visible:bg-error-soft' : 'text-fg enabled:hover:bg-surface-2 focus-visible:bg-surface-2'}`}>
       {(icon || loading) && <span className="flex text-fg-subtle">{loading ? <SpinnerIcon size={16} /> : icon}</span>}
       {children}

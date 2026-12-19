@@ -60,7 +60,7 @@ export function ApprovalCard({ action, fresh = false }: { action: Action; fresh?
         {action.redirected && <p className="mt-2 text-caption text-warning-text [overflow-wrap:anywhere]">Redirected: {String(action.payload?.instructions ?? '')}</p>}
         {canEdit ? (
           <div className="mt-3 flex flex-wrap gap-2">
-            <Button size="sm" disabled={busy} onClick={() => approve.mutate(action.id, { onSuccess: () => toast.success(`Approved: ${label(action.taskType).toLowerCase()}`) })}><CheckIcon size={14} />Approve</Button>
+            <Button size="sm" data-demo="approve" disabled={busy} onClick={() => approve.mutate(action.id, { onSuccess: () => toast.success(`Approved: ${label(action.taskType).toLowerCase()}`) })}><CheckIcon size={14} />Approve</Button>
             <Button size="sm" variant="secondary" disabled={busy} onClick={() => setRedirecting(true)}>Redirect</Button>
             <Button size="sm" variant="ghost" className="hover:bg-error-soft! hover:text-error-text!" disabled={busy}
               onClick={() => reject.mutate(action.id, { onSuccess: () => toast.info(`Rejected: ${label(action.taskType).toLowerCase()}`) })}><CloseIcon size={14} />Reject</Button>

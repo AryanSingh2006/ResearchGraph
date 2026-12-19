@@ -3,12 +3,14 @@ import { useSyncExternalStore } from 'react';
 const KEY = 'rg.demoGuide';
 
 export const DEMO_STEPS = [
-  { id: 'map', title: 'Look at the map', hint: 'Three nodes: a paper, a dataset and a question. Click one to open it.' },
-  { id: 'link', title: 'Link two nodes', hint: 'Drag from the handle of one node to another, or check the Approvals tab for suggested links.' },
-  { id: 'approve', title: 'Approve the experiment', hint: 'Open Agents, then Approvals. Nothing runs until you approve it.' },
-  { id: 'result', title: 'Read the result', hint: 'Open the Experiments tab and compare reported and obtained metrics.' },
-  { id: 'share', title: 'Replay and share', hint: 'Try the Timeline view, then Share from the More menu.' },
+  { id: 'map', title: 'Open a node', hint: 'Double-click a node on the map to read what is in it.' },
+  { id: 'link', title: 'Link two nodes', hint: 'Drag from the dot on one node onto another node.' },
+  { id: 'approve', title: 'Approve the experiment', hint: 'Open Approvals in the agents panel. Nothing runs until you approve it.' },
+  { id: 'result', title: 'Read the result', hint: 'Open the experiment and compare the reported and obtained numbers.' },
+  { id: 'share', title: 'Share a read-only link', hint: 'Open More, choose Share, then create a link.' },
 ] as const;
+
+export type DemoStepId = (typeof DEMO_STEPS)[number]['id'];
 
 export interface DemoGuideState {
   workspaceId: string;
@@ -54,11 +56,14 @@ export function startDemoGuide(workspaceId: string) {
   write({ workspaceId, done: [], dismissed: false });
 }
 
-export function toggleDemoStep(id: string) {
+/**
+ * Ticks a step. Called from the places where the real action happens (opening a node, creating a link, approving,
+ * reading a finished run, creating a share link), so it does nothing when no demo is running.
+ */
+export function completeDemoStep(id: DemoStepId) {
   const state = read();
-  if (!state) return;
-  const done = state.done.includes(id) ? state.done.filter((d) => d !== id) : [...state.done, id];
-  write({ ...state, done });
+  if (!state || state.dismissed || state.done.includes(id)) return;
+  write({ ...state, done: [...state.done, id] });
 }
 
 export function dismissDemoGuide() {

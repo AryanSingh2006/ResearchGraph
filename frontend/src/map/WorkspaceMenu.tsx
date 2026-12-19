@@ -23,7 +23,7 @@ export default function WorkspaceMenu({ workspace }: { workspace: Workspace }) {
 
   return (
     <div ref={ref} className="relative">
-      <IconButton variant="secondary" size="sm" aria-label="More" title="More actions" aria-haspopup="menu" aria-expanded={open === 'menu'}
+      <IconButton variant="secondary" size="sm" data-demo="more" aria-label="More" title="More actions" aria-haspopup="menu" aria-expanded={open === 'menu'}
         onClick={() => setOpen(open === 'menu' ? null : 'menu')}>
         <MoreIcon size={16} />
       </IconButton>
@@ -45,7 +45,7 @@ export default function WorkspaceMenu({ workspace }: { workspace: Workspace }) {
           {canEdit && <MenuItem icon={<TopicIcon size={16} />} onClick={() => setOpen('topic')}>New topic</MenuItem>}
           {canEdit && <MenuDivider />}
           <MenuLabel>Share and export</MenuLabel>
-          {isOwner && <MenuItem icon={<ShareIcon size={16} />} onClick={() => setOpen('share')}>Share…</MenuItem>}
+          {isOwner && <MenuItem demo="share-item" icon={<ShareIcon size={16} />} onClick={() => setOpen('share')}>Share…</MenuItem>}
           <MenuItem icon={<DownloadIcon size={16} />} onClick={() => setOpen('export')}>Export…</MenuItem>
           <MenuItem icon={<SendIcon size={16} />} onClick={() => setOpen('telegram')}>Telegram…</MenuItem>
           {isOwner && (

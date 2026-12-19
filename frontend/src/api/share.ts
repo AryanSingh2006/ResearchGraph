@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { del, get, patch, post } from './client';
+import { completeDemoStep } from '../lib/demoGuide';
 import { keys } from './keys';
 import type { Member, SharedWorkspace, ShareLink, WorkspaceRole } from './types';
 
@@ -43,7 +44,10 @@ export function useCreateShareLink(wid: string) {
   return useMutation({
     mutationFn: (expiresInDays: number | null) =>
       post<ShareLink>(`${ws(wid)}/share-links`, expiresInDays ? { expiresInDays } : {}),
-    onSuccess: () => qc.invalidateQueries({ queryKey: keys.shareLinks(wid) }),
+    onSuccess: () => {
+      completeDemoStep('share');
+      return qc.invalidateQueries({ queryKey: keys.shareLinks(wid) });
+    },
   });
 }
 

@@ -12,9 +12,9 @@ export default function AgentPanel({ waiting }: { waiting: number }) {
   const desktop = useMediaQuery('(min-width: 768px)');
   const tabs: TabItem<PanelTab>[] = [
     { id: 'feed', label: 'Live feed' },
-    { id: 'approvals', label: 'Approvals', count: waiting, countTone: 'warning' },
+    { id: 'approvals', label: 'Approvals', count: waiting, countTone: 'warning', demo: 'approvals-tab' },
     { id: 'agents', label: 'Agents' },
-    ...(desktop ? [{ id: 'experiments' as PanelTab, label: 'Experiments' }] : []),
+    ...(desktop ? [{ id: 'experiments' as PanelTab, label: 'Experiments', demo: 'experiments-tab' }] : []),
   ];
   const current = !desktop && tab === 'experiments' ? 'feed' : tab;
   return (

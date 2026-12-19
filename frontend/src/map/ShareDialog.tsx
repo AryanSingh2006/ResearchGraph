@@ -103,7 +103,7 @@ function PublicLinks({ wid }: { wid: string }) {
         <Select aria-label="Link expiry" value={expiry} onChange={(e) => setExpiry(e.target.value)}>
           {EXPIRY.map((x) => <option key={x.value} value={x.value}>{x.label}</option>)}
         </Select>
-        <Button className="shrink-0" loading={create.isPending}
+        <Button className="shrink-0" data-demo="create-link" loading={create.isPending}
           onClick={() => create.mutate(expiry ? Number(expiry) : null)}>Create link</Button>
       </div>
       <div className="mt-2"><ErrorText error={create.error ?? revoke.error ?? links.error} /></div>

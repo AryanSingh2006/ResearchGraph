@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { get, post } from './client';
+import { completeDemoStep } from '../lib/demoGuide';
 import { keys } from './keys';
 import type { Action, ActionStatus, Agent, Json, TaskRequest, TaskType } from './types';
 
@@ -44,7 +45,10 @@ function useActionMutation(wid: string, fn: (id: string) => Promise<Action>) {
 }
 
 export function useApprove(wid: string) {
-  return useActionMutation(wid, (id) => post<Action>(`${ws(wid)}/actions/${id}/approve`));
+  return useActionMutation(wid, (id) => post<Action>(`${ws(wid)}/actions/${id}/approve`).then((action) => {
+    completeDemoStep('approve');
+    return action;
+  }));
 }
 
 export function useReject(wid: string) {
