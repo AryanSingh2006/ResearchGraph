@@ -34,9 +34,15 @@ researchgraph:
     # per client address
     login-per-minute: 10
     register-per-hour: 5
+    demo-per-hour: 10
     # Gemini calls, shared by everyone
     ai-per-minute: 10
     ai-per-day: 200
+  demo:
+    # "Try the live demo" on the landing page: throwaway accounts that a scheduled job deletes
+    enabled: true
+    ttl: 24h
+    cleanup-every: 1h
   llm:
     provider: ${LLM_PROVIDER:ollama}
     # CPU generation is slow; a long summary can take minutes

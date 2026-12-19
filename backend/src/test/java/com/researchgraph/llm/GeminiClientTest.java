@@ -117,7 +117,7 @@ class GeminiClientTest {
                 new LlmProperties.Gemini("https://gemini", key, chatModel, "gemini-embedding-001"));
         RestClient.Builder builder = RestClient.builder().baseUrl("https://gemini");
         server = MockRestServiceServer.bindTo(builder).build();
-        return new GeminiClient(props, builder.build(), new AiQuota(new RateLimitProperties(1, 1, 100, 100)));
+        return new GeminiClient(props, builder.build(), new AiQuota(new RateLimitProperties(1, 1, 1, 100, 100)));
     }
 
     private static String embeddings(int count) {

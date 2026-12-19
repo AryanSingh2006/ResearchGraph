@@ -24,6 +24,10 @@ public class User extends BaseEntity {
     @Column(nullable = false, length = 100)
     private String displayName;
 
+    /** True for the throwaway accounts made by the demo button; see DemoCleanup. */
+    @Column(name = "is_demo", nullable = false)
+    private boolean demo;
+
     public User(String email, String passwordHash, String displayName){
         this.email = email;
         this.passwordHash = passwordHash;

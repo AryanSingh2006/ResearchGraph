@@ -37,3 +37,6 @@ databaseChangeLog:
   - include:
       file: sql/012_telegram.sql
       relativeToChangelogFile: true
+  - include:
+      file: sql/013_demo_users.sql
+      relativeToChangelogFile: true

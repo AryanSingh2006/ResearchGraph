@@ -26,6 +26,12 @@ export interface TokenResponse {
   user: User;
 }
 
+/** Answer of POST /auth/demo: a signed-in throwaway account and the workspace made for it. */
+export interface DemoSession {
+  tokens: TokenResponse;
+  workspaceId: string;
+}
+
 // ---- workspaces
 export type WorkspaceRole = 'OWNER' | 'EDITOR' | 'VIEWER';
 

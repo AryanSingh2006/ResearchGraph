@@ -10,6 +10,7 @@ import org.springframework.validation.annotation.Validated;
 public record RateLimitProperties(
         @Min(1) int loginPerMinute,
         @Min(1) int registerPerHour,
+        @Min(1) int demoPerHour,
         @Min(1) int aiPerMinute,
         @Min(1) int aiPerDay) {
 }

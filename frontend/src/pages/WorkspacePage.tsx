@@ -6,6 +6,7 @@ import { useWorkspace } from '../api/workspaces';
 import AgentPanel from '../agents/AgentPanel';
 import { StatusBadge } from '../agents/status';
 import AppHeader from '../components/AppHeader';
+import DemoGuide from '../components/DemoGuide';
 import Presence from '../components/Presence';
 import {
   AgentsIcon, ArrowLeftIcon, ChevronRightIcon, FlaskIcon, GraphIcon, HistoryIcon, ListIcon, PanelRightIcon, PlusIcon, TopicIcon,
@@ -171,6 +172,7 @@ export default function WorkspacePage() {
           </>
         )}
         {ui.experimentId && <Suspense fallback={null}><ExperimentDrawer experimentId={ui.experimentId} /></Suspense>}
+        {desktop && <DemoGuide workspaceId={workspaceId} />}
         {adding && <AddNodeDialog topics={map.data.topics} onClose={() => setAdding(false)} />}
       </div>
     </WorkspaceContext.Provider>

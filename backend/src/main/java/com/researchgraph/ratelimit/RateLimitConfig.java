@@ -17,6 +17,7 @@ public class RateLimitConfig implements WebMvcConfigurer {
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
         registry.addInterceptor(new AuthRateLimitInterceptor(properties, Clock.systemUTC()))
-                .addPathPatterns(AuthRateLimitInterceptor.LOGIN_PATH, AuthRateLimitInterceptor.REGISTER_PATH);
+                .addPathPatterns(AuthRateLimitInterceptor.LOGIN_PATH, AuthRateLimitInterceptor.REGISTER_PATH,
+                        AuthRateLimitInterceptor.DEMO_PATH);
     }
 }

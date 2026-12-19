@@ -1,13 +1,8 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import mapDark from '../assets/map-dark.png';
-import mapLight from '../assets/map-light.png';
 import { LogoMark } from '../components/icons';
 import ThemeToggle from '../components/ThemeToggle';
-
-// The pictures are screenshots of a real workspace (scripts/seed-demo.mjs), one per theme.
-const MAP_ALT = 'A ResearchGraph map: the question "Does dropout prevent overfitting in small networks?" linked to papers, '
-  + 'a note, a dataset, a training script and a result, grouped into the topics Regularisation and Reproduction.';
+import ProductMap from './landing/ProductMap';
 
 export default function AuthLayout({ title, subtitle, children }: { title: string; subtitle?: string; children: ReactNode }) {
   return (
@@ -29,10 +24,6 @@ export default function AuthLayout({ title, subtitle, children }: { title: strin
             <div className="mt-8 max-lg:[&_button]:h-11 max-lg:[&_input]:h-11">{children}</div>
           </div>
         </div>
-
-        <p className="mt-10 text-caption text-fg-subtle">
-          Built with Spring Boot, React and PostgreSQL. Experiments run in an isolated container.
-        </p>
       </section>
 
       <section aria-labelledby="auth-map-heading"
@@ -55,11 +46,9 @@ export default function AuthLayout({ title, subtitle, children }: { title: strin
               7 nodes / 6 links
             </span>
           </div>
-          <div className="relative min-h-[360px] flex-1 overflow-hidden lg:min-h-[420px]">
-            <img src={mapLight} alt={MAP_ALT} width={1200} height={760} decoding="async"
-              className="absolute -left-[124px] -top-[48px] w-[880px] max-w-none dark:hidden sm:-left-[190px] sm:w-[1160px] lg:-left-[180px] lg:-top-[40px] lg:w-[1240px]" />
-            <img src={mapDark} alt={MAP_ALT} width={1200} height={760} decoding="async"
-              className="absolute -left-[104px] -top-[44px] hidden w-[760px] max-w-none dark:block sm:-left-[190px] sm:w-[1160px] lg:-left-[180px] lg:-top-[40px] lg:w-[1240px]" />
+          {/* drawn with the real card and topic styles, so it stays sharp at any size and follows the theme */}
+          <div className="relative min-h-[360px] flex-1 overflow-hidden p-5 lg:min-h-[420px]">
+            <ProductMap minScale={0.8} />
           </div>
         </div>
       </section>

@@ -13,7 +13,7 @@ class AiQuotaTest {
 
     @Test
     void minuteLimitClearsAfterAMinute() {
-        AiQuota quota = new AiQuota(new RateLimitProperties(1, 1, 1, 10), clock);
+        AiQuota quota = new AiQuota(new RateLimitProperties(1, 1, 1, 1, 10), clock);
         quota.acquire();
 
         assertThatThrownBy(quota::acquire).isInstanceOf(LlmUnavailableException.class).hasMessageContaining("minute");
@@ -24,7 +24,7 @@ class AiQuotaTest {
 
     @Test
     void dailyLimitHoldsUntilTheNextDay() {
-        AiQuota quota = new AiQuota(new RateLimitProperties(1, 1, 10, 1), clock);
+        AiQuota quota = new AiQuota(new RateLimitProperties(1, 1, 1, 10, 1), clock);
         quota.acquire();
         clock.advance(Duration.ofHours(1));
 

@@ -654,3 +654,32 @@ body:has(.react-flow__minimap) {
 .rg-chart .recharts-tooltip-cursor {
   fill: var(--rg-surface-2);
 }
+
+/* landing page: the map in the hero builds up once, link by link */
+@keyframes lp-pop {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes lp-draw {
+  from { stroke-dasharray: 1; stroke-dashoffset: 1; }
+  to { stroke-dasharray: 1; stroke-dashoffset: 0; }
+}
+
+@keyframes lp-rise {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: none; }
+}
+
+.lp-pop { animation: lp-pop 420ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.lp-fade { animation: rg-fade-in 360ms ease-out both; }
+.lp-draw { animation: lp-draw 700ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.lp-rise { animation: lp-rise 500ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+
+/* a linked card lifts 2px on hover */
+.lp-lift { transition: transform 120ms ease, border-color 120ms ease; }
+.lp-lift:hover { transform: translateY(-2px); border-color: var(--rg-border-strong); }
+
+@media (prefers-reduced-motion: reduce) {
+  .lp-lift:hover { transform: none; }
+}

@@ -5,6 +5,7 @@ import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
 import WorkspacesPage from './pages/WorkspacesPage';
 import NotFoundPage from './pages/NotFoundPage';
+import LandingPage from './pages/LandingPage';
 import { Toaster } from './components/Toast';
 import { Spinner } from './components/ui';
 
@@ -22,13 +23,19 @@ function RequireAuth({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
+/** Visitors see the landing page; signed-in users go straight to their workspaces. */
+function Home() {
+  const signedIn = useAuthStore((s) => !!s.refreshToken);
+  return signedIn ? <WorkspacesPage /> : <LandingPage />;
+}
+
 export default function App() {
   return (
     <>
       <Routes>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
-        <Route path="/" element={<RequireAuth><WorkspacesPage /></RequireAuth>} />
+        <Route path="/" element={<Home />} />
         <Route path="/w/:workspaceId" element={<RequireAuth><Suspense fallback={<Spinner />}><WorkspacePage /></Suspense></RequireAuth>} />
         <Route path="/s/:token" element={<Suspense fallback={<Spinner />}><SharedPage /></Suspense>} />
         <Route path="*" element={<NotFoundPage />} />

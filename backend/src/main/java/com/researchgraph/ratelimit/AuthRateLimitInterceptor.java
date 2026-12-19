@@ -14,18 +14,22 @@ public class AuthRateLimitInterceptor implements HandlerInterceptor {
 
     static final String LOGIN_PATH = "/api/v1/auth/login";
     static final String REGISTER_PATH = "/api/v1/auth/register";
+    static final String DEMO_PATH = "/api/v1/auth/demo";
 
     private final RateLimiter login;
     private final RateLimiter register;
+    private final RateLimiter demo;
 
     public AuthRateLimitInterceptor(RateLimitProperties properties, Clock clock) {
         this.login = new RateLimiter(properties.loginPerMinute(), Duration.ofMinutes(1), clock);
         this.register = new RateLimiter(properties.registerPerHour(), Duration.ofHours(1), clock);
+        this.demo = new RateLimiter(properties.demoPerHour(), Duration.ofHours(1), clock);
     }
 
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
-        RateLimiter limiter = request.getRequestURI().endsWith("/register") ? register : login;
+        String path = request.getRequestURI();
+        RateLimiter limiter = path.endsWith("/register") ? register : path.endsWith("/demo") ? demo : login;
         // behind a proxy this is the real client address, see server.forward-headers-strategy
         Duration wait = limiter.tryAcquire(request.getRemoteAddr());
         if (!wait.isZero()) {

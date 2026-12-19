@@ -40,7 +40,8 @@ import org.testcontainers.containers.PostgreSQLContainer;
         "researchgraph.workers.link-similarity=0.3",
         // tests create many users from one address; RateLimitApiTest sets low limits itself
         "researchgraph.rate-limit.login-per-minute=100000",
-        "researchgraph.rate-limit.register-per-hour=100000"})
+        "researchgraph.rate-limit.register-per-hour=100000",
+        "researchgraph.rate-limit.demo-per-hour=100000"})
 @AutoConfigureMockMvc
 @Import(FakeLlmConfig.class)
 public abstract class ApiTestBase {
@@ -72,6 +73,11 @@ public abstract class ApiTestBase {
     protected JdbcTemplate jdbc;
 
     protected record TestUser(UUID id, String email, String accessToken, String refreshToken) {
+    }
+
+    /** For tests outside this package, whose sessions come from somewhere other than register(). */
+    protected static TestUser testUser(UUID id, String email, String accessToken, String refreshToken) {
+        return new TestUser(id, email, accessToken, refreshToken);
     }
 
     protected TestUser register() throws Exception {
