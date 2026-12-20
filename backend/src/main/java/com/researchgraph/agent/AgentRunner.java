@@ -3,7 +3,9 @@ package com.researchgraph.agent;
 import static com.researchgraph.timeline.MapEventService.payload;
 
 import com.researchgraph.agent.AgentWorker.WorkResult;
+import com.researchgraph.demo.DemoAccounts;
 import com.researchgraph.llm.LlmUnavailableException;
+import com.researchgraph.ratelimit.AiQuota;
 import jakarta.annotation.PreDestroy;
 import java.time.Instant;
 import java.util.List;
@@ -36,10 +38,12 @@ public class AgentRunner {
     private final AgentRegistry registry;
     private final RewardService rewardService;
     private final AgentProperties properties;
+    private final DemoAccounts demoAccounts;
+    private final AiQuota aiQuota;
 
     public AgentRunner(PlatformTransactionManager transactionManager, AgentActionRepository actionRepository,
                        AgentRepository agentRepository, AgentRegistry registry, RewardService rewardService,
-                       AgentProperties properties) {
+                       AgentProperties properties, DemoAccounts demoAccounts, AiQuota aiQuota) {
         this.tx = new TransactionTemplate(transactionManager);
         // always a fresh transaction, also when called from another transaction's afterCommit
         this.tx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
@@ -48,6 +52,8 @@ public class AgentRunner {
         this.registry = registry;
         this.rewardService = rewardService;
         this.properties = properties;
+        this.demoAccounts = demoAccounts;
+        this.aiQuota = aiQuota;
     }
 
     /** Starts the action once the caller's transaction has committed, so the new row is visible. */
@@ -84,7 +90,11 @@ public class AgentRunner {
                 // no transaction around the work: LLM calls are slow and must not hold a database connection
                 AgentAction action = actionRepository.findById(actionId).orElseThrow();
                 Agent agent = agentRepository.findById(action.getAgentId()).orElseThrow();
-                result = registry.workerFor(agent).work(action, agent);
+                // model calls for a demo workspace count against the demo's own, smaller allowance
+                try (AiQuota.Scope ignored = demoAccounts.demoOwnerOf(action.getWorkspaceId())
+                        .map(aiQuota::forDemoAccount).orElse(() -> { })) {
+                    result = registry.workerFor(agent).work(action, agent);
+                }
             } catch (LlmUnavailableException e) {
                 log.warn("Agent action {}: language model unavailable: {}", actionId, e.getMessage());
                 result = WorkResult.failedNoReward(payload("error", e.getMessage(), "infrastructure", true));

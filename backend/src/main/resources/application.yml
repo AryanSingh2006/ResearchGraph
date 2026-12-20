@@ -43,6 +43,9 @@ researchgraph:
     enabled: true
     ttl: 24h
     cleanup-every: 1h
+    # model calls (Gemini): per demo account, and for all demo accounts together per day
+    ai-per-account: 25
+    ai-per-day: 80
   llm:
     provider: ${LLM_PROVIDER:ollama}
     # CPU generation is slow; a long summary can take minutes

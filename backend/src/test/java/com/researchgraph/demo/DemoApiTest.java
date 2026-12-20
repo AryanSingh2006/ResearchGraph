@@ -18,6 +18,9 @@ class DemoApiTest extends ApiTestBase {
     @Autowired
     private DemoCleanup cleanup;
 
+    @Autowired
+    private DemoAccounts demoAccounts;
+
     private TestUser startDemo(UUID[] workspaceOut) throws Exception {
         JsonNode body = read(send(post("/api/v1/auth/demo"), null, null).andExpect(status().isCreated()));
         workspaceOut[0] = UUID.fromString(body.get("workspaceId").asText());
@@ -49,6 +52,17 @@ class DemoApiTest extends ApiTestBase {
 
         assertThat(a.id()).isNotEqualTo(b.id());
         getAs(b, "/api/v1/workspaces/{id}", first[0]).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void onlyAWorkspaceOwnedByADemoAccountCountsAsADemoWorkspace() throws Exception {
+        UUID[] demoWorkspace = new UUID[1];
+        TestUser demo = startDemo(demoWorkspace);
+        UUID ordinaryWorkspace = createWorkspace(register());
+
+        assertThat(demoAccounts.demoOwnerOf(demoWorkspace[0])).contains(demo.id());
+        assertThat(demoAccounts.demoOwnerOf(ordinaryWorkspace)).isEmpty();
+        assertThat(demoAccounts.demoOwnerOf(UUID.randomUUID())).isEmpty();
     }
 
     @Test
